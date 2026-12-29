@@ -266,7 +266,9 @@ namespace PkmnFoundations.GTS
 
         protected string CreateAdminLinks(object DataItem)
         {
-#if DEBUG
+#if !DEBUG
+            if (!AdminHelper.IsModerator(Context)) return "";
+#endif
             GtsRecordBase record = (GtsRecordBase)DataItem;
             StringBuilder result = new StringBuilder();
 
@@ -275,9 +277,6 @@ namespace PkmnFoundations.GTS
             result.Append("\" target=\"_blank\">Details</a></li>");
 
             return result.ToString();
-#else
-            return "";
-#endif
         }
     }
 }

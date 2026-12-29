@@ -112,6 +112,12 @@ namespace PkmnFoundations.Data
 
         public abstract bool GtsDeletePokemon4(int pid);
 
+        /// <summary>
+        /// Takes an offered Pokémon out of the GTS, keeping a copy in the history.
+        /// </summary>
+        /// <returns>False if the Pokémon is no longer offered or is being traded right now.</returns>
+        public abstract bool GtsRemovePokemon4(Pokedex.Pokedex pokedex, long tradeId);
+
         public abstract bool GtsLockPokemon4(ulong tradeId, int partner_pid);
         public abstract bool GtsCheckLockStatus4(ulong tradeId, int partner_pid);
 
@@ -234,6 +240,12 @@ namespace PkmnFoundations.Data
         public abstract bool GtsDepositPokemon5(GtsRecord5 record);
 
         public abstract bool GtsDeletePokemon5(int pid);
+
+        /// <summary>
+        /// Takes an offered Pokémon out of the GTS, keeping a copy in the history.
+        /// </summary>
+        /// <returns>False if the Pokémon is no longer offered or is being traded right now.</returns>
+        public abstract bool GtsRemovePokemon5(Pokedex.Pokedex pokedex, long tradeId);
 
         public abstract bool GtsLockPokemon5(ulong tradeId, int partner_pid);
         public abstract bool GtsCheckLockStatus5(ulong tradeId, int partner_pid);

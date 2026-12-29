@@ -236,4 +236,34 @@
 
     </div>
     </asp:PlaceHolder>
+
+    <asp:PlaceHolder ID="phUnreadable" runat="server">
+        <p>This Pokémon has invalid data and can't be shown.</p>
+    </asp:PlaceHolder>
+
+    <asp:PlaceHolder ID="phModeration" runat="server">
+    <form id="theForm" runat="server">
+        <h2>Moderation</h2>
+        <p><asp:Literal ID="litMessage" runat="server" /></p>
+        <table class="pfFormGroup pfBoxThin">
+            <asp:PlaceHolder ID="phRemove" runat="server">
+            <tr class="pfFormPair">
+                <th class="pfFormKey">Reason</th>
+                <td class="pfFormValue">
+                    <asp:TextBox ID="txtReason" MaxLength="200" Width="30em" runat="server" />
+                    <asp:Button ID="btnRemove" Text="Remove from GTS" OnClick="btnRemove_Click"
+                        OnClientClick="return confirm('Remove this Pokémon? The trainer won\'t get it back.');" runat="server" />
+                </td>
+            </tr>
+            </asp:PlaceHolder>
+            <tr class="pfFormPair">
+                <th class="pfFormKey">Offerer pid</th>
+                <td class="pfFormValue">
+                    <asp:Literal ID="litModerationPid" runat="server" />
+                    <asp:HyperLink ID="hlBan" Text="Ban this trainer" runat="server" />
+                </td>
+            </tr>
+        </table>
+    </form>
+    </asp:PlaceHolder>
 </asp:Content>

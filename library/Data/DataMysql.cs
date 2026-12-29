@@ -300,6 +300,31 @@ namespace PkmnFoundations.Data
             return WithTransactionSuccessful(tran => GtsDeletePokemon4(tran, pid));
         }
 
+        public bool GtsRemovePokemon4(MySqlTransaction tran, Pokedex.Pokedex pokedex, long tradeId)
+        {
+            DateTime now = DateTime.UtcNow;
+
+            // lock the row so it can't be traded or withdrawn while it's being copied.
+            object o = tran.ExecuteScalar("SELECT id FROM GtsPokemon4 " +
+                "WHERE id = @id AND IsExchanged = 0 AND (LockedUntil < @now OR LockedUntil IS NULL) FOR UPDATE",
+                new MySqlParameter("@id", tradeId),
+                new MySqlParameter("@now", now));
+            if (o == null || o == DBNull.Value) return false;
+
+            GtsRecord4 record = GtsGetRecord4(tran, pokedex, tradeId, false, false);
+            if (record == null) return false;
+
+            GtsLogTrade4(tran, record, now, null, (ulong)tradeId);
+            tran.ExecuteNonQuery("DELETE FROM GtsPokemon4 WHERE id = @id",
+                new MySqlParameter("@id", tradeId));
+            return true;
+        }
+
+        public override bool GtsRemovePokemon4(Pokedex.Pokedex pokedex, long tradeId)
+        {
+            return WithTransactionSuccessful(tran => GtsRemovePokemon4(tran, pokedex, tradeId));
+        }
+
         private void GtsSetWithdrawTime4(MySqlTransaction tran, ulong trade_id)
         {
             // only set the withdraw time if IsExchanged is true.
@@ -1961,6 +1986,31 @@ namespace PkmnFoundations.Data
         public override bool GtsDeletePokemon5(int pid)
         {
             return WithTransactionSuccessful(tran => GtsDeletePokemon5(tran, pid));
+        }
+
+        public bool GtsRemovePokemon5(MySqlTransaction tran, Pokedex.Pokedex pokedex, long tradeId)
+        {
+            DateTime now = DateTime.UtcNow;
+
+            // lock the row so it can't be traded or withdrawn while it's being copied.
+            object o = tran.ExecuteScalar("SELECT id FROM GtsPokemon5 " +
+                "WHERE id = @id AND IsExchanged = 0 AND (LockedUntil < @now OR LockedUntil IS NULL) FOR UPDATE",
+                new MySqlParameter("@id", tradeId),
+                new MySqlParameter("@now", now));
+            if (o == null || o == DBNull.Value) return false;
+
+            GtsRecord5 record = GtsGetRecord5(tran, pokedex, tradeId, false, false);
+            if (record == null) return false;
+
+            GtsLogTrade5(tran, record, now, null, (ulong)tradeId);
+            tran.ExecuteNonQuery("DELETE FROM GtsPokemon5 WHERE id = @id",
+                new MySqlParameter("@id", tradeId));
+            return true;
+        }
+
+        public override bool GtsRemovePokemon5(Pokedex.Pokedex pokedex, long tradeId)
+        {
+            return WithTransactionSuccessful(tran => GtsRemovePokemon5(tran, pokedex, tradeId));
         }
 
         private void GtsSetWithdrawTime5(MySqlTransaction tran, ulong trade_id)
