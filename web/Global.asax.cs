@@ -54,6 +54,11 @@ namespace PkmnFoundations.Web
             }
         }
 
+        void Application_PostAuthenticateRequest(object sender, EventArgs e)
+        {
+            AdminHelper.Authenticate(Context);
+        }
+
         void Application_EndRequest(object sender, EventArgs e)
         {
 

@@ -5,6 +5,7 @@ using System.Text;
 using System.Data;
 using PkmnFoundations.Structures;
 using System.Configuration;
+using PkmnFoundations.Admin;
 using PkmnFoundations.Pokedex;
 using PkmnFoundations.Wfc;
 
@@ -152,6 +153,40 @@ namespace PkmnFoundations.Data
         public abstract void AddBan(int pid, BanStatus status);
         public abstract void AddBan(byte[] mac_address, BanStatus status);
         public abstract void AddBan(string ip_address, BanStatus status);
+        #endregion
+
+        #region Admins
+        public abstract WebAdmin AdminGet(uint id);
+        public abstract WebAdmin AdminGet(string username);
+        public abstract WebAdmin[] AdminGetAll();
+
+        /// <summary>
+        /// Adds the very first administrator. Fails if there already is one.
+        /// </summary>
+        public abstract AdminRegisterResults AdminRegisterFirst(WebAdmin admin);
+
+        /// <summary>
+        /// Adds an admin using an invite. The invite is used up and determines
+        /// the admin's level.
+        /// </summary>
+        public abstract AdminRegisterResults AdminRegister(WebAdmin admin, byte[] codeHash);
+
+        /// <summary>
+        /// Changes an admin's level. Fails if it would leave no administrators.
+        /// </summary>
+        public abstract bool AdminSetLevel(uint id, AdminLevels level);
+
+        /// <summary>
+        /// Deletes an admin. Fails if it would leave no administrators.
+        /// </summary>
+        public abstract bool AdminDelete(uint id);
+
+        public abstract void AdminAddInvite(AdminInvite invite, byte[] codeHash);
+        public abstract AdminInvite[] AdminGetInvites();
+        public abstract bool AdminDeleteInvite(uint id);
+
+        public abstract void ModerationLogAdd(ModerationLogEntry entry);
+        public abstract ModerationLogEntry[] ModerationLogGet(int count);
         #endregion
 
         #region GTS 5

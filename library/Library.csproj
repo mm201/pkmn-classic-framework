@@ -56,6 +56,9 @@
     <Compile Include="Data\Database.cs" />
     <Compile Include="Data\DatabaseExtender.cs" />
     <Compile Include="Data\DataMysql.cs" />
+    <Compile Include="Admin\AdminInvite.cs" />
+    <Compile Include="Admin\ModerationLogEntry.cs" />
+    <Compile Include="Admin\WebAdmin.cs" />
     <Compile Include="Data\DataSqlite.cs" />
     <Compile Include="Data\MySqlDatabaseExtender.cs" />
     <Compile Include="Data\SqlDatabaseExtender.cs" />

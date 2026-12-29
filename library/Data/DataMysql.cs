@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Data;
 using MySql.Data.MySqlClient;
+using PkmnFoundations.Admin;
 using PkmnFoundations.Structures;
 using PkmnFoundations.Support;
 using System.Security.Cryptography;
@@ -1353,6 +1354,237 @@ namespace PkmnFoundations.Data
                     new MySqlParameter("@reason", status.Reason),
                     new MySqlParameter("@expires", status.Expires));
             }
+        }
+        #endregion
+
+        #region Admins
+        private const string ADMIN_COLUMNS = "id, Username, PasswordHash, PasswordSalt, PasswordIterations, Level, TimeAdded";
+
+        private static WebAdmin AdminFromRow(DataRow row)
+        {
+            WebAdmin result = new WebAdmin(
+                DatabaseExtender.Cast<string>(row["Username"]),
+                DatabaseExtender.Cast<byte[]>(row["PasswordHash"]),
+                DatabaseExtender.Cast<byte[]>(row["PasswordSalt"]),
+                DatabaseExtender.Cast<int>(row["PasswordIterations"]),
+                (AdminLevels)DatabaseExtender.Cast<int>(row["Level"])
+                );
+            result.ID = Convert.ToUInt32(row["id"]);
+            result.TimeAdded = DatabaseExtender.Cast<DateTime>(row["TimeAdded"]);
+            return result;
+        }
+
+        public override WebAdmin AdminGet(uint id)
+        {
+            return WithTransaction(tran => AdminGet(tran, id));
+        }
+
+        public WebAdmin AdminGet(MySqlTransaction tran, uint id)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT " + ADMIN_COLUMNS + " FROM pkmncf_web_admins WHERE id = @id",
+                new MySqlParameter("@id", id));
+            if (result.Rows.Count == 0) return null;
+            return AdminFromRow(result.Rows[0]);
+        }
+
+        public override WebAdmin AdminGet(string username)
+        {
+            return WithTransaction(tran => AdminGet(tran, username));
+        }
+
+        public WebAdmin AdminGet(MySqlTransaction tran, string username)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT " + ADMIN_COLUMNS + " FROM pkmncf_web_admins WHERE Username = @username",
+                new MySqlParameter("@username", username));
+            if (result.Rows.Count == 0) return null;
+            return AdminFromRow(result.Rows[0]);
+        }
+
+        public override WebAdmin[] AdminGetAll()
+        {
+            return WithTransaction(tran => AdminGetAll(tran));
+        }
+
+        public WebAdmin[] AdminGetAll(MySqlTransaction tran)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT " + ADMIN_COLUMNS + " FROM pkmncf_web_admins ORDER BY Level DESC, Username");
+            return result.Rows.Cast<DataRow>().Select(row => AdminFromRow(row)).ToArray();
+        }
+
+        private bool AdminAdd(MySqlTransaction tran, WebAdmin admin)
+        {
+            if (AdminGet(tran, admin.Username) != null) return false;
+
+            tran.ExecuteNonQuery("INSERT INTO pkmncf_web_admins " +
+                "(Username, PasswordHash, PasswordSalt, PasswordIterations, Level, TimeAdded) " +
+                "VALUES (@username, @password_hash, @password_salt, @password_iterations, @level, UTC_TIMESTAMP())",
+                new MySqlParameter("@username", admin.Username),
+                new MySqlParameter("@password_hash", admin.PasswordHash),
+                new MySqlParameter("@password_salt", admin.PasswordSalt),
+                new MySqlParameter("@password_iterations", admin.PasswordIterations),
+                new MySqlParameter("@level", (int)admin.Level));
+            return true;
+        }
+
+        /// <summary>
+        /// Counts administrators, locking them until the transaction ends.
+        /// </summary>
+        /// <param name="exceptId">Admin to leave out of the count</param>
+        private int AdminCountAdministrators(MySqlTransaction tran, uint exceptId)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT id FROM pkmncf_web_admins WHERE Level = @level FOR UPDATE",
+                new MySqlParameter("@level", (int)AdminLevels.Administrator));
+            return result.Rows.Cast<DataRow>().Count(row => Convert.ToUInt32(row["id"]) != exceptId);
+        }
+
+        public override AdminRegisterResults AdminRegisterFirst(WebAdmin admin)
+        {
+            return WithTransaction((MySqlTransaction tran, out bool success) =>
+            {
+                AdminRegisterResults result = AdminRegisterFirst(tran, admin);
+                success = result == AdminRegisterResults.Success;
+                return result;
+            });
+        }
+
+        public AdminRegisterResults AdminRegisterFirst(MySqlTransaction tran, WebAdmin admin)
+        {
+            if (AdminCountAdministrators(tran, 0) > 0) return AdminRegisterResults.InvalidInvite;
+
+            admin.Level = AdminLevels.Administrator;
+            return AdminAdd(tran, admin) ? AdminRegisterResults.Success : AdminRegisterResults.UsernameTaken;
+        }
+
+        public override AdminRegisterResults AdminRegister(WebAdmin admin, byte[] codeHash)
+        {
+            return WithTransaction((MySqlTransaction tran, out bool success) =>
+            {
+                AdminRegisterResults result = AdminRegister(tran, admin, codeHash);
+                success = result == AdminRegisterResults.Success;
+                return result;
+            });
+        }
+
+        public AdminRegisterResults AdminRegister(MySqlTransaction tran, WebAdmin admin, byte[] codeHash)
+        {
+            DataTable invites = tran.ExecuteDataTable("SELECT id, Level FROM pkmncf_web_admin_invites " +
+                "WHERE CodeHash = @code_hash AND Expires > UTC_TIMESTAMP() FOR UPDATE",
+                new MySqlParameter("@code_hash", codeHash));
+            if (invites.Rows.Count == 0) return AdminRegisterResults.InvalidInvite;
+            DataRow row = invites.Rows[0];
+
+            admin.Level = (AdminLevels)DatabaseExtender.Cast<int>(row["Level"]);
+            if (!AdminAdd(tran, admin)) return AdminRegisterResults.UsernameTaken;
+
+            AdminDeleteInvite(tran, Convert.ToUInt32(row["id"]));
+            return AdminRegisterResults.Success;
+        }
+
+        public override bool AdminSetLevel(uint id, AdminLevels level)
+        {
+            return WithTransactionSuccessful(tran => AdminSetLevel(tran, id, level));
+        }
+
+        public bool AdminSetLevel(MySqlTransaction tran, uint id, AdminLevels level)
+        {
+            if (level != AdminLevels.Administrator && AdminCountAdministrators(tran, id) == 0) return false;
+
+            return tran.ExecuteNonQuery("UPDATE pkmncf_web_admins SET Level = @level WHERE id = @id",
+                new MySqlParameter("@level", (int)level),
+                new MySqlParameter("@id", id)) != 0;
+        }
+
+        public override bool AdminDelete(uint id)
+        {
+            return WithTransactionSuccessful(tran => AdminDelete(tran, id));
+        }
+
+        public bool AdminDelete(MySqlTransaction tran, uint id)
+        {
+            if (AdminCountAdministrators(tran, id) == 0) return false;
+
+            return tran.ExecuteNonQuery("DELETE FROM pkmncf_web_admins WHERE id = @id",
+                new MySqlParameter("@id", id)) != 0;
+        }
+
+        public override void AdminAddInvite(AdminInvite invite, byte[] codeHash)
+        {
+            WithTransaction(tran => AdminAddInvite(tran, invite, codeHash));
+        }
+
+        public void AdminAddInvite(MySqlTransaction tran, AdminInvite invite, byte[] codeHash)
+        {
+            tran.ExecuteNonQuery("DELETE FROM pkmncf_web_admin_invites WHERE Expires <= UTC_TIMESTAMP()");
+            tran.ExecuteNonQuery("INSERT INTO pkmncf_web_admin_invites " +
+                "(CodeHash, Level, CreatedBy, TimeAdded, Expires) " +
+                "VALUES (@code_hash, @level, @created_by, UTC_TIMESTAMP(), @expires)",
+                new MySqlParameter("@code_hash", codeHash),
+                new MySqlParameter("@level", (int)invite.Level),
+                new MySqlParameter("@created_by", invite.CreatedBy),
+                new MySqlParameter("@expires", invite.Expires));
+        }
+
+        public override AdminInvite[] AdminGetInvites()
+        {
+            return WithTransaction(tran => AdminGetInvites(tran));
+        }
+
+        public AdminInvite[] AdminGetInvites(MySqlTransaction tran)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT id, Level, CreatedBy, TimeAdded, Expires " +
+                "FROM pkmncf_web_admin_invites WHERE Expires > UTC_TIMESTAMP() ORDER BY Expires");
+            return result.Rows.Cast<DataRow>().Select(row => new AdminInvite()
+            {
+                ID = Convert.ToUInt32(row["id"]),
+                Level = (AdminLevels)DatabaseExtender.Cast<int>(row["Level"]),
+                CreatedBy = DatabaseExtender.Cast<string>(row["CreatedBy"]),
+                TimeAdded = DatabaseExtender.Cast<DateTime>(row["TimeAdded"]),
+                Expires = DatabaseExtender.Cast<DateTime>(row["Expires"])
+            }).ToArray();
+        }
+
+        public override bool AdminDeleteInvite(uint id)
+        {
+            return WithTransaction(tran => AdminDeleteInvite(tran, id));
+        }
+
+        public bool AdminDeleteInvite(MySqlTransaction tran, uint id)
+        {
+            return tran.ExecuteNonQuery("DELETE FROM pkmncf_web_admin_invites WHERE id = @id",
+                new MySqlParameter("@id", id)) != 0;
+        }
+
+        public override void ModerationLogAdd(ModerationLogEntry entry)
+        {
+            WithTransaction(tran => ModerationLogAdd(tran, entry));
+        }
+
+        public void ModerationLogAdd(MySqlTransaction tran, ModerationLogEntry entry)
+        {
+            tran.ExecuteNonQuery("INSERT INTO pkmncf_web_moderation_log " +
+                "(Username, Action, Details, TimeAdded) VALUES (@username, @action, @details, @time_added)",
+                new MySqlParameter("@username", entry.Username),
+                new MySqlParameter("@action", entry.Action),
+                new MySqlParameter("@details", entry.Details),
+                new MySqlParameter("@time_added", entry.TimeAdded));
+        }
+
+        public override ModerationLogEntry[] ModerationLogGet(int count)
+        {
+            return WithTransaction(tran => ModerationLogGet(tran, count));
+        }
+
+        public ModerationLogEntry[] ModerationLogGet(MySqlTransaction tran, int count)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT Username, Action, Details, TimeAdded " +
+                "FROM pkmncf_web_moderation_log ORDER BY id DESC LIMIT @count",
+                new MySqlParameter("@count", count));
+            return result.Rows.Cast<DataRow>().Select(row => new ModerationLogEntry(
+                DatabaseExtender.Cast<string>(row["Username"]),
+                DatabaseExtender.Cast<string>(row["Action"]),
+                DatabaseExtender.Cast<string>(row["Details"]),
+                DatabaseExtender.Cast<DateTime>(row["TimeAdded"])
+                )).ToArray();
         }
         #endregion
 

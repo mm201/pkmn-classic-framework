@@ -5,6 +5,7 @@ using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
 using PkmnFoundations.Data;
+using PkmnFoundations.Web;
 
 namespace PkmnFoundations.GTS
 {
@@ -58,6 +59,11 @@ namespace PkmnFoundations.GTS
 
             litPokemon.Text = (avail4 + avail5).ToString();
             litVideos.Text = (bvCount4 + bvCount5).ToString();
+
+            bool isModerator = AdminHelper.IsModerator(Context);
+            phAdmin.Visible = isModerator;
+            phAdminNav.Visible = isModerator;
+            phAdminNavAdmins.Visible = AdminHelper.IsAdministrator(Context);
         }
 
         public String HeaderCssClass
