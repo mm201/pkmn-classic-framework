@@ -163,6 +163,13 @@
                         </asp:HyperLink>
                     </li>
                     <li>
+                        <asp:HyperLink ID="hlAdmin_Names" NavigateUrl="~/admin/Names.aspx" runat="server">
+                            <span class="inner">
+                                Names
+                            </span>
+                        </asp:HyperLink>
+                    </li>
+                    <li>
                         <asp:HyperLink ID="hlAdmin_Log" NavigateUrl="~/admin/Log.aspx" runat="server">
                             <span class="inner">
                                 Log

@@ -73,6 +73,7 @@
     <Content Include="admin\AddDressup.aspx" />
     <Content Include="admin\AddMusical.aspx" />
     <Content Include="admin\Admins.aspx" />
+    <Content Include="admin\Names.aspx" />
     <Content Include="admin\Bans.aspx" />
     <Content Include="admin\Log.aspx" />
     <Content Include="admin\Trainers.aspx" />
@@ -4959,6 +4960,13 @@
     </Compile>
     <Compile Include="admin\Admins.aspx.designer.cs">
       <DependentUpon>Admins.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="admin\Names.aspx.cs">
+      <DependentUpon>Names.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="admin\Names.aspx.designer.cs">
+      <DependentUpon>Names.aspx</DependentUpon>
     </Compile>
     <Compile Include="admin\Bans.aspx.cs">
       <DependentUpon>Bans.aspx</DependentUpon>

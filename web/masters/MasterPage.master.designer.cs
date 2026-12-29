@@ -283,5 +283,14 @@ namespace PkmnFoundations.GTS
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.HyperLink hlAdmin_Trainers;
+
+        /// <summary>
+        /// hlAdmin_Names control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.HyperLink hlAdmin_Names;
     }
 }
