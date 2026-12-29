@@ -433,6 +433,15 @@ CREATE TABLE IF NOT EXISTS `GtsProfiles5` (
 
 -- Data exporting was unselected.
 
+-- Dumping structure for table gts.pkmncf_gamestats_allowed_names
+CREATE TABLE IF NOT EXISTS `pkmncf_gamestats_allowed_names` (
+  `Name` varchar(16) COLLATE utf8mb4_bin NOT NULL,
+  `Reason` text DEFAULT NULL,
+  PRIMARY KEY (`Name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- Data exporting was unselected.
+
 -- Dumping structure for table gts.pkmncf_gamestats_bans_ip
 CREATE TABLE IF NOT EXISTS `pkmncf_gamestats_bans_ip` (
   `IpAddress` varchar(64) NOT NULL,
@@ -488,6 +497,15 @@ CREATE TABLE IF NOT EXISTS `pkmncf_gamestats_bans_savefile` (
   `Expires` datetime DEFAULT NULL,
   PRIMARY KEY (`Version`,`Language`,`OT`,`Name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+-- Data exporting was unselected.
+
+-- Dumping structure for table gts.pkmncf_gamestats_blocked_names
+CREATE TABLE IF NOT EXISTS `pkmncf_gamestats_blocked_names` (
+  `Name` varchar(16) COLLATE utf8mb4_bin NOT NULL,
+  `Reason` text DEFAULT NULL,
+  PRIMARY KEY (`Name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- Data exporting was unselected.
 

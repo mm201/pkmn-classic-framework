@@ -311,7 +311,7 @@ namespace PkmnFoundations.GTS
                     Array.Copy(data, 0, recordBinary, 0, 292);
                     GtsRecord4 record = new GtsRecord4(pokedex, recordBinary);
                     record.IsExchanged = 0;
-                    if (!record.Validate())
+                    if (!record.Validate() || NameHelper.HasBlockedName(record))
                     {
                         // hack check failed
                         SessionManager.Remove(session);
@@ -460,7 +460,7 @@ namespace PkmnFoundations.GTS
                     }
 
                     // enforce request requirements server side
-                    if (!upload.Validate() || !upload.CanTrade(result))
+                    if (!upload.Validate() || !upload.CanTrade(result) || NameHelper.HasBlockedName(upload))
                     {
                         // todo: find the correct codes for these
                         SessionManager.Remove(session);
@@ -684,6 +684,13 @@ namespace PkmnFoundations.GTS
                             response.Write(new byte[] { 0x01, 0x00 }, 0, 2);
                             return;
                         }
+                    }
+
+                    if (NameHelper.HasBlockedName(((BattleTowerProfile4)record.Profile).Name.Text, record.Party.Cast<PokemonBase>()))
+                    {
+                        // Tell the client it was successful so they don't keep retrying.
+                        response.Write(new byte[] { 0x01, 0x00 }, 0, 2);
+                        return;
                     }
 
                     // todo: Do we want to store their record anyway if they lost the first round?

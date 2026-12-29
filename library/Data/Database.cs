@@ -173,6 +173,25 @@ namespace PkmnFoundations.Data
         public abstract bool RemoveBan(byte[] mac_address);
         #endregion
 
+        #region Names
+        /// <summary>
+        /// Gets the block list, which has text that can't be in a name, and the reasons.
+        /// </summary>
+        public abstract KeyValuePair<string, string>[] GetBlockedNames();
+        public abstract void AddBlockedName(string name, string reason);
+        public abstract void AddBlockedNames(IEnumerable<string> names, string reason);
+        public abstract bool RemoveBlockedName(string name);
+
+        /// <summary>
+        /// Gets the allow list, which has names that are fine even if they have
+        /// blocked text in them, and the reasons.
+        /// </summary>
+        public abstract KeyValuePair<string, string>[] GetAllowedNames();
+        public abstract void AddAllowedName(string name, string reason);
+        public abstract void AddAllowedNames(IEnumerable<string> names, string reason);
+        public abstract bool RemoveAllowedName(string name);
+        #endregion
+
         #region Trainer search
         /// <summary>
         /// Finds what's known about a pid in both generations.

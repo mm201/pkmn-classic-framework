@@ -1438,6 +1438,106 @@ namespace PkmnFoundations.Data
         }
         #endregion
 
+        #region Names
+        public override KeyValuePair<string, string>[] GetBlockedNames()
+        {
+            return WithTransaction(tran => GetBlockedNames(tran));
+        }
+
+        public KeyValuePair<string, string>[] GetBlockedNames(MySqlTransaction tran)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT Name, Reason FROM pkmncf_gamestats_blocked_names ORDER BY Name");
+            return result.Rows.Cast<DataRow>().Select(row => new KeyValuePair<string, string>(
+                DatabaseExtender.Cast<string>(row["Name"]),
+                DatabaseExtender.Cast<string>(row["Reason"])
+                )).ToArray();
+        }
+
+        public override void AddBlockedName(string name, string reason)
+        {
+            WithTransaction(tran => AddBlockedName(tran, name, reason));
+        }
+
+        public void AddBlockedName(MySqlTransaction tran, string name, string reason)
+        {
+            tran.ExecuteNonQuery("INSERT INTO pkmncf_gamestats_blocked_names (Name, Reason) VALUES (@name, @reason) " +
+                "ON DUPLICATE KEY UPDATE Reason = @reason",
+                new MySqlParameter("@name", name),
+                new MySqlParameter("@reason", reason));
+        }
+
+        public override void AddBlockedNames(IEnumerable<string> names, string reason)
+        {
+            WithTransaction(tran => AddBlockedNames(tran, names, reason));
+        }
+
+        public void AddBlockedNames(MySqlTransaction tran, IEnumerable<string> names, string reason)
+        {
+            foreach (string name in names)
+                AddBlockedName(tran, name, reason);
+        }
+
+        public override bool RemoveBlockedName(string name)
+        {
+            return WithTransaction(tran => RemoveBlockedName(tran, name));
+        }
+
+        public bool RemoveBlockedName(MySqlTransaction tran, string name)
+        {
+            return tran.ExecuteNonQuery("DELETE FROM pkmncf_gamestats_blocked_names WHERE Name = @name",
+                new MySqlParameter("@name", name)) != 0;
+        }
+
+        public override KeyValuePair<string, string>[] GetAllowedNames()
+        {
+            return WithTransaction(tran => GetAllowedNames(tran));
+        }
+
+        public KeyValuePair<string, string>[] GetAllowedNames(MySqlTransaction tran)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT Name, Reason FROM pkmncf_gamestats_allowed_names ORDER BY Name");
+            return result.Rows.Cast<DataRow>().Select(row => new KeyValuePair<string, string>(
+                DatabaseExtender.Cast<string>(row["Name"]),
+                DatabaseExtender.Cast<string>(row["Reason"])
+                )).ToArray();
+        }
+
+        public override void AddAllowedName(string name, string reason)
+        {
+            WithTransaction(tran => AddAllowedName(tran, name, reason));
+        }
+
+        public void AddAllowedName(MySqlTransaction tran, string name, string reason)
+        {
+            tran.ExecuteNonQuery("INSERT INTO pkmncf_gamestats_allowed_names (Name, Reason) VALUES (@name, @reason) " +
+                "ON DUPLICATE KEY UPDATE Reason = @reason",
+                new MySqlParameter("@name", name),
+                new MySqlParameter("@reason", reason));
+        }
+
+        public override void AddAllowedNames(IEnumerable<string> names, string reason)
+        {
+            WithTransaction(tran => AddAllowedNames(tran, names, reason));
+        }
+
+        public void AddAllowedNames(MySqlTransaction tran, IEnumerable<string> names, string reason)
+        {
+            foreach (string name in names)
+                AddAllowedName(tran, name, reason);
+        }
+
+        public override bool RemoveAllowedName(string name)
+        {
+            return WithTransaction(tran => RemoveAllowedName(tran, name));
+        }
+
+        public bool RemoveAllowedName(MySqlTransaction tran, string name)
+        {
+            return tran.ExecuteNonQuery("DELETE FROM pkmncf_gamestats_allowed_names WHERE Name = @name",
+                new MySqlParameter("@name", name)) != 0;
+        }
+        #endregion
+
         #region Trainer search
         private const int TRAINER_SEARCH_LIMIT = 100;
 
