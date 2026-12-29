@@ -10,6 +10,7 @@ using System.Web;
 using System.Web.Security;
 using PkmnFoundations.Admin;
 using PkmnFoundations.Data;
+using PkmnFoundations.Wfc;
 
 namespace PkmnFoundations.Web
 {
@@ -150,6 +151,42 @@ namespace PkmnFoundations.Web
             };
             Database.Instance.AdminAddInvite(invite, HashCode(code));
             return code;
+        }
+        #endregion
+
+        #region Consoles
+        /// <summary>
+        /// Gets the MAC addresses a trainer is known to have connected from.
+        /// </summary>
+        public static byte[][] GetConsoles(int pid)
+        {
+            List<byte[]> result = new List<byte[]>();
+            foreach (TrainerSummary trainer in Database.Instance.TrainerSearch(pid))
+            {
+                byte[] mac = trainer.MacAddress;
+                if (mac == null || mac.All(b => b == 0)) continue;
+                if (!result.Any(other => other.SequenceEqual(mac))) result.Add(mac);
+            }
+            return result.ToArray();
+        }
+
+        /// <summary>
+        /// Counts how many other trainers have connected from these consoles.
+        /// </summary>
+        public static int CountOtherTrainers(byte[][] consoles, int pid)
+        {
+            return consoles.SelectMany(mac => Database.Instance.TrainerGetPidsForMac(mac))
+                .Distinct().Count(other => other != pid);
+        }
+
+        public static string FormatMacAddress(byte[] mac)
+        {
+            return BitConverter.ToString(mac).Replace('-', ':');
+        }
+
+        public static byte[] ParseMacAddress(string mac)
+        {
+            return mac.Split(':').Select(s => Convert.ToByte(s, 16)).ToArray();
         }
         #endregion
 

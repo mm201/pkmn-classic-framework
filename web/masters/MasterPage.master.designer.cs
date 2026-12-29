@@ -231,6 +231,15 @@ namespace PkmnFoundations.GTS
         protected global::System.Web.UI.WebControls.PlaceHolder phAdminNav;
 
         /// <summary>
+        /// hlAdmin_Bans control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.HyperLink hlAdmin_Bans;
+
+        /// <summary>
         /// hlAdmin_Log control.
         /// </summary>
         /// <remarks>
@@ -265,5 +274,14 @@ namespace PkmnFoundations.GTS
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.HyperLink hlAdmin_Account;
+
+        /// <summary>
+        /// hlAdmin_Trainers control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.HyperLink hlAdmin_Trainers;
     }
 }

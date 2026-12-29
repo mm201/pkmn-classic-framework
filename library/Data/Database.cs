@@ -153,6 +153,42 @@ namespace PkmnFoundations.Data
         public abstract void AddBan(int pid, BanStatus status);
         public abstract void AddBan(byte[] mac_address, BanStatus status);
         public abstract void AddBan(string ip_address, BanStatus status);
+
+        /// <summary>
+        /// Gets every pid ban which hasn't expired.
+        /// </summary>
+        public abstract KeyValuePair<int, BanStatus>[] GetPidBans();
+
+        /// <summary>
+        /// Gets every MAC address ban which hasn't expired.
+        /// </summary>
+        public abstract KeyValuePair<byte[], BanStatus>[] GetMacBans();
+        public abstract bool RemoveBan(int pid);
+        public abstract bool RemoveBan(byte[] mac_address);
+        #endregion
+
+        #region Trainer search
+        /// <summary>
+        /// Finds what's known about a pid in both generations.
+        /// </summary>
+        public abstract TrainerSummary[] TrainerSearch(int pid);
+
+        /// <summary>
+        /// Finds trainers by their exact name.
+        /// </summary>
+        public abstract TrainerSummary[] TrainerSearch(string name);
+
+        /// <summary>
+        /// Gets every pid which has connected from a console.
+        /// </summary>
+        public abstract int[] TrainerGetPidsForMac(byte[] mac_address);
+
+        /// <summary>
+        /// Gets a trainer's past trades, most recent first. Their TradeIds are
+        /// those of the original deposits.
+        /// </summary>
+        public abstract GtsRecord4[] GtsGetHistory4(Pokedex.Pokedex pokedex, int pid, int count);
+        public abstract GtsRecord5[] GtsGetHistory5(Pokedex.Pokedex pokedex, int pid, int count);
         #endregion
 
         #region Admins

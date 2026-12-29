@@ -102,7 +102,7 @@
 
                 <asp:PlaceHolder ID="phAdmin" Visible="false" runat="server">
                 <li class="admin">
-                    <asp:HyperLink ID="hlAdmin" NavigateUrl="~/admin/Log.aspx" runat="server">
+                    <asp:HyperLink ID="hlAdmin" NavigateUrl="~/admin/Bans.aspx" runat="server">
                         <span class="inner">
                         Moderation
                         </span>
@@ -148,6 +148,20 @@
 
                 <asp:PlaceHolder ID="phAdminNav" Visible="false" runat="server">
                 <ul class="gtsNav">
+                    <li>
+                        <asp:HyperLink ID="hlAdmin_Trainers" NavigateUrl="~/admin/Trainers.aspx" runat="server">
+                            <span class="inner">
+                                Trainers
+                            </span>
+                        </asp:HyperLink>
+                    </li>
+                    <li>
+                        <asp:HyperLink ID="hlAdmin_Bans" NavigateUrl="~/admin/Bans.aspx" runat="server">
+                            <span class="inner">
+                                Bans
+                            </span>
+                        </asp:HyperLink>
+                    </li>
                     <li>
                         <asp:HyperLink ID="hlAdmin_Log" NavigateUrl="~/admin/Log.aspx" runat="server">
                             <span class="inner">

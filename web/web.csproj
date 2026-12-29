@@ -73,7 +73,9 @@
     <Content Include="admin\AddDressup.aspx" />
     <Content Include="admin\AddMusical.aspx" />
     <Content Include="admin\Admins.aspx" />
+    <Content Include="admin\Bans.aspx" />
     <Content Include="admin\Log.aspx" />
+    <Content Include="admin\Trainers.aspx" />
     <Content Include="battlevideo\Default.aspx" />
     <Content Include="controls\DnsAddress.ascx" />
     <Content Include="controls\ForeignLookup.ascx" />
@@ -4958,12 +4960,26 @@
     <Compile Include="admin\Admins.aspx.designer.cs">
       <DependentUpon>Admins.aspx</DependentUpon>
     </Compile>
+    <Compile Include="admin\Bans.aspx.cs">
+      <DependentUpon>Bans.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="admin\Bans.aspx.designer.cs">
+      <DependentUpon>Bans.aspx</DependentUpon>
+    </Compile>
     <Compile Include="admin\Log.aspx.cs">
       <DependentUpon>Log.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>
     </Compile>
     <Compile Include="admin\Log.aspx.designer.cs">
       <DependentUpon>Log.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="admin\Trainers.aspx.cs">
+      <DependentUpon>Trainers.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="admin\Trainers.aspx.designer.cs">
+      <DependentUpon>Trainers.aspx</DependentUpon>
     </Compile>
     <Compile Include="battlevideo\Default.aspx.cs">
       <DependentUpon>Default.aspx</DependentUpon>

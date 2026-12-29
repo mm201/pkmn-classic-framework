@@ -1355,6 +1355,220 @@ namespace PkmnFoundations.Data
                     new MySqlParameter("@expires", status.Expires));
             }
         }
+
+        public override KeyValuePair<int, BanStatus>[] GetPidBans()
+        {
+            return WithTransaction(tran => GetPidBans(tran));
+        }
+
+        public KeyValuePair<int, BanStatus>[] GetPidBans(MySqlTransaction tran)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT pid, Level, Reason, Expires FROM pkmncf_gamestats_bans_pid WHERE Level > 0 AND (Expires > UTC_TIMESTAMP() OR Expires IS NULL) ORDER BY pid");
+            return result.Rows.Cast<DataRow>().Select(row => new KeyValuePair<int, BanStatus>(
+                DatabaseExtender.Cast<int>(row["pid"]),
+                new BanStatus(
+                    (BanLevels)DatabaseExtender.Cast<int>(row["Level"]),
+                    DatabaseExtender.Cast<string>(row["Reason"]),
+                    DatabaseExtender.Cast<DateTime?>(row["Expires"])
+                    ))).ToArray();
+        }
+
+        public override bool RemoveBan(int pid)
+        {
+            return WithTransaction(tran => RemoveBan(tran, pid));
+        }
+
+        public bool RemoveBan(MySqlTransaction tran, int pid)
+        {
+            return tran.ExecuteNonQuery("DELETE FROM pkmncf_gamestats_bans_pid WHERE pid = @pid",
+                new MySqlParameter("@pid", pid)) != 0;
+        }
+
+        public override KeyValuePair<byte[], BanStatus>[] GetMacBans()
+        {
+            return WithTransaction(tran => GetMacBans(tran));
+        }
+
+        public KeyValuePair<byte[], BanStatus>[] GetMacBans(MySqlTransaction tran)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT MacAddress, Level, Reason, Expires FROM pkmncf_gamestats_bans_mac WHERE Level > 0 AND (Expires > UTC_TIMESTAMP() OR Expires IS NULL) ORDER BY MacAddress");
+            return result.Rows.Cast<DataRow>().Select(row => new KeyValuePair<byte[], BanStatus>(
+                DatabaseExtender.Cast<byte[]>(row["MacAddress"]),
+                new BanStatus(
+                    (BanLevels)DatabaseExtender.Cast<int>(row["Level"]),
+                    DatabaseExtender.Cast<string>(row["Reason"]),
+                    DatabaseExtender.Cast<DateTime?>(row["Expires"])
+                    ))).ToArray();
+        }
+
+        public override bool RemoveBan(byte[] mac_address)
+        {
+            return WithTransaction(tran => RemoveBan(tran, mac_address));
+        }
+
+        public bool RemoveBan(MySqlTransaction tran, byte[] mac_address)
+        {
+            return tran.ExecuteNonQuery("DELETE FROM pkmncf_gamestats_bans_mac WHERE MacAddress = @mac_address",
+                new MySqlParameter("@mac_address", mac_address)) != 0;
+        }
+        #endregion
+
+        #region Trainer search
+        private const int TRAINER_SEARCH_LIMIT = 100;
+
+        private static EncodedStringBase TrainerNameFromData(Generations generation, byte[] data)
+        {
+            if (data == null) return null;
+            if (generation == Generations.Generation4) return new EncodedString4(data);
+            return new EncodedString5(data);
+        }
+
+        private TrainerSummary TrainerGet(MySqlTransaction tran, Generations generation, int pid)
+        {
+            string gen = ((int)generation).ToString();
+            TrainerSummary result = new TrainerSummary() { PID = pid, Generation = generation };
+
+            DataTable profile = tran.ExecuteDataTable("SELECT Name, MacAddress, TimeUpdated FROM GtsProfiles" + gen + " WHERE pid = @pid",
+                new MySqlParameter("@pid", pid));
+            byte[] name = null;
+            if (profile.Rows.Count > 0)
+            {
+                DataRow row = profile.Rows[0];
+                name = DatabaseExtender.Cast<byte[]>(row["Name"]);
+                result.MacAddress = DatabaseExtender.Cast<byte[]>(row["MacAddress"]);
+                result.LastSeen = DatabaseExtender.Cast<DateTime?>(row["TimeUpdated"]);
+            }
+
+            if (name == null)
+            {
+                // Exchanged records have the partner's name on them, so only look at offers.
+                DataTable offers = tran.ExecuteDataTable("SELECT TrainerName, TimeDeposited FROM GtsPokemon" + gen + " WHERE pid = @pid AND IsExchanged = 0 " +
+                    "UNION ALL SELECT TrainerName, TimeDeposited FROM GtsHistory" + gen + " WHERE pid = @pid AND IsExchanged = 0 " +
+                    "ORDER BY TimeDeposited DESC LIMIT 1",
+                    new MySqlParameter("@pid", pid));
+                if (offers.Rows.Count > 0)
+                {
+                    name = DatabaseExtender.Cast<byte[]>(offers.Rows[0]["TrainerName"]);
+                    if (result.LastSeen == null)
+                        result.LastSeen = DatabaseExtender.Cast<DateTime?>(offers.Rows[0]["TimeDeposited"]);
+                }
+                else if (profile.Rows.Count == 0) return null;
+            }
+
+            EncodedStringBase encoded = TrainerNameFromData(generation, name);
+            if (encoded != null) result.Name = encoded.Text;
+            return result;
+        }
+
+        public override TrainerSummary[] TrainerSearch(int pid)
+        {
+            return WithTransaction(tran => TrainerSearch(tran, pid));
+        }
+
+        public TrainerSummary[] TrainerSearch(MySqlTransaction tran, int pid)
+        {
+            return new[] { Generations.Generation4, Generations.Generation5 }
+                .Select(generation => TrainerGet(tran, generation, pid))
+                .Where(trainer => trainer != null).ToArray();
+        }
+
+        public override TrainerSummary[] TrainerSearch(string name)
+        {
+            return WithTransaction(tran => TrainerSearch(tran, name));
+        }
+
+        public TrainerSummary[] TrainerSearch(MySqlTransaction tran, string name)
+        {
+            List<TrainerSummary> result = new List<TrainerSummary>();
+            if (name.Length < 1 || name.Length > 7) return result.ToArray();
+
+            foreach (Generations generation in new[] { Generations.Generation4, Generations.Generation5 })
+            {
+                EncodedStringBase encoded = generation == Generations.Generation4 ?
+                    (EncodedStringBase)new EncodedString4(name, 16) : new EncodedString5(name, 16);
+                byte[] data = encoded.RawData;
+                // Skip names which this generation has no characters for.
+                if (TrainerNameFromData(generation, data).Text != name) continue;
+
+                // There can be trash bytes after the terminator, so only compare up to there.
+                int length = (name.Length + 1) * 2;
+                string gen = ((int)generation).ToString();
+                DataTable pids = tran.ExecuteDataTable("SELECT pid FROM GtsProfiles" + gen + " WHERE LEFT(Name, @length) = @name " +
+                    "UNION SELECT pid FROM GtsPokemon" + gen + " WHERE IsExchanged = 0 AND LEFT(TrainerName, @length) = @name " +
+                    "UNION SELECT pid FROM GtsHistory" + gen + " WHERE IsExchanged = 0 AND LEFT(TrainerName, @length) = @name " +
+                    "ORDER BY pid LIMIT @count",
+                    new MySqlParameter("@length", length),
+                    new MySqlParameter("@name", data.Take(length).ToArray()),
+                    new MySqlParameter("@count", TRAINER_SEARCH_LIMIT));
+
+                result.AddRange(pids.Rows.Cast<DataRow>()
+                    .Select(row => TrainerGet(tran, generation, DatabaseExtender.Cast<int>(row["pid"])))
+                    .Where(trainer => trainer != null));
+            }
+
+            return result.ToArray();
+        }
+
+        public override int[] TrainerGetPidsForMac(byte[] mac_address)
+        {
+            return WithTransaction(tran => TrainerGetPidsForMac(tran, mac_address));
+        }
+
+        public int[] TrainerGetPidsForMac(MySqlTransaction tran, byte[] mac_address)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT pid FROM GtsProfiles4 WHERE MacAddress = @mac_address " +
+                "UNION SELECT pid FROM GtsProfiles5 WHERE MacAddress = @mac_address",
+                new MySqlParameter("@mac_address", mac_address));
+            return result.Rows.Cast<DataRow>().Select(row => DatabaseExtender.Cast<int>(row["pid"])).ToArray();
+        }
+
+        public GtsRecord4[] GtsGetHistory4(MySqlTransaction tran, Pokedex.Pokedex pokedex, int pid, int count)
+        {
+            List<GtsRecord4> records = new List<GtsRecord4>();
+            using (MySqlDataReader reader = (MySqlDataReader)tran.ExecuteReader("SELECT trade_id AS id, Data, Species, Gender, Level, " +
+                "RequestedSpecies, RequestedGender, RequestedMinLevel, RequestedMaxLevel, " +
+                "Unknown1, TrainerGender, Unknown2, TimeDeposited, TimeExchanged, pid, " +
+                "TrainerName, TrainerOT, TrainerCountry, TrainerRegion, TrainerClass, " +
+                "IsExchanged, TrainerVersion, TrainerLanguage FROM GtsHistory4 " +
+                "WHERE pid = @pid AND trade_id IS NOT NULL ORDER BY GtsHistory4.id DESC LIMIT @count",
+                new MySqlParameter("@pid", pid),
+                new MySqlParameter("@count", count)))
+            {
+                while (reader.Read())
+                    records.Add(Record4FromReader(pokedex, reader));
+                reader.Close();
+            }
+            return records.ToArray();
+        }
+
+        public override GtsRecord4[] GtsGetHistory4(Pokedex.Pokedex pokedex, int pid, int count)
+        {
+            return WithTransaction(tran => GtsGetHistory4(tran, pokedex, pid, count));
+        }
+
+        public GtsRecord5[] GtsGetHistory5(MySqlTransaction tran, Pokedex.Pokedex pokedex, int pid, int count)
+        {
+            List<GtsRecord5> records = new List<GtsRecord5>();
+            using (MySqlDataReader reader = (MySqlDataReader)tran.ExecuteReader("SELECT trade_id AS id, Data, Unknown0, Species, Gender, Level, " +
+                "RequestedSpecies, RequestedGender, RequestedMinLevel, RequestedMaxLevel, " +
+                "Unknown1, TrainerGender, Unknown2, TimeDeposited, TimeExchanged, pid, " +
+                "TrainerName, TrainerOT, TrainerCountry, TrainerRegion, TrainerClass, " +
+                "IsExchanged, TrainerVersion, TrainerLanguage, TrainerBadges, TrainerUnityTower FROM GtsHistory5 " +
+                "WHERE pid = @pid AND trade_id IS NOT NULL ORDER BY GtsHistory5.id DESC LIMIT @count",
+                new MySqlParameter("@pid", pid),
+                new MySqlParameter("@count", count)))
+            {
+                while (reader.Read())
+                    records.Add(Record5FromReader(pokedex, reader));
+                reader.Close();
+            }
+            return records.ToArray();
+        }
+
+        public override GtsRecord5[] GtsGetHistory5(Pokedex.Pokedex pokedex, int pid, int count)
+        {
+            return WithTransaction(tran => GtsGetHistory5(tran, pokedex, pid, count));
+        }
         #endregion
 
         #region Admins

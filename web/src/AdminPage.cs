@@ -22,6 +22,25 @@ namespace PkmnFoundations.Web
             base.OnInit(e);
         }
 
+        /// <summary>
+        /// Asks for confirmation if other trainers use the same consoles. The
+        /// user confirms by pressing the button a second time.
+        /// </summary>
+        /// <returns>The question to show, or null if it's fine to go ahead</returns>
+        protected string ConfirmConsoles(byte[][] consoles, int pid, string button)
+        {
+            int others = AdminHelper.CountOtherTrainers(consoles, pid);
+            if (others == 0 || Convert.ToString(ViewState["ConfirmedPid"]) == pid.ToString())
+            {
+                ViewState["ConfirmedPid"] = null;
+                return null;
+            }
+
+            ViewState["ConfirmedPid"] = pid.ToString();
+            return String.Format("This console is also used by {0} other trainer{1}, who would be included. " +
+                "Emulators often share the same one. Press {2} again to go ahead.", others, others == 1 ? "" : "s", button);
+        }
+
         protected string FormatDate(DateTime? date)
         {
             if (date == null) return "Never";
