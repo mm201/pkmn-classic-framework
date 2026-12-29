@@ -2325,7 +2325,7 @@ namespace PkmnFoundations.Data
 
         public TrainerProfile5 GamestatsGetProfile5(MySqlTransaction tran, int pid)
         {
-            DataTable result = tran.ExecuteDataTable("SELECT Data, IpAddress FROM GtsProfiles4 WHERE pid = @pid", new MySqlParameter("@pid", pid));
+            DataTable result = tran.ExecuteDataTable("SELECT Data, IpAddress FROM GtsProfiles5 WHERE pid = @pid", new MySqlParameter("@pid", pid));
             if (result.Rows.Count == 0) return null;
             DataRow row = result.Rows[0];
             byte[] data = DatabaseExtender.Cast<byte[]>(row["Data"]);
