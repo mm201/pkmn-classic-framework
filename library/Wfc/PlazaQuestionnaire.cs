@@ -141,7 +141,7 @@ namespace PkmnFoundations.Wfc
 
         private PlazaQuestion(int id, int publicID, string sentence, string[] answers, byte[] unk, bool isSpecial)
         {
-            if (Unk == null || Unk.Length != 12) throw new ArgumentException("Unk must be 12 bytes.");
+            if (unk == null || unk.Length != 12) throw new ArgumentException("unk must be 12 bytes.");
 
             ID = id;
             PublicID = publicID;
