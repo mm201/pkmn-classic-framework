@@ -67,9 +67,16 @@
     <Reference Include="System.EnterpriseServices" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="account\Login.aspx" />
+    <Content Include="account\Register.aspx" />
     <Content Include="admin\AddBoxes.aspx" />
     <Content Include="admin\AddDressup.aspx" />
     <Content Include="admin\AddMusical.aspx" />
+    <Content Include="admin\Admins.aspx" />
+    <Content Include="admin\Names.aspx" />
+    <Content Include="admin\Bans.aspx" />
+    <Content Include="admin\Log.aspx" />
+    <Content Include="admin\Trainers.aspx" />
     <Content Include="battlevideo\Default.aspx" />
     <Content Include="controls\DnsAddress.ascx" />
     <Content Include="controls\ForeignLookup.ascx" />
@@ -4912,6 +4919,20 @@
     </None>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="account\Login.aspx.cs">
+      <DependentUpon>Login.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="account\Login.aspx.designer.cs">
+      <DependentUpon>Login.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="account\Register.aspx.cs">
+      <DependentUpon>Register.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="account\Register.aspx.designer.cs">
+      <DependentUpon>Register.aspx</DependentUpon>
+    </Compile>
     <Compile Include="admin\AddBoxes.aspx.cs">
       <DependentUpon>AddBoxes.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>
@@ -4932,6 +4953,41 @@
     </Compile>
     <Compile Include="admin\AddMusical.aspx.designer.cs">
       <DependentUpon>AddMusical.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="admin\Admins.aspx.cs">
+      <DependentUpon>Admins.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="admin\Admins.aspx.designer.cs">
+      <DependentUpon>Admins.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="admin\Names.aspx.cs">
+      <DependentUpon>Names.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="admin\Names.aspx.designer.cs">
+      <DependentUpon>Names.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="admin\Bans.aspx.cs">
+      <DependentUpon>Bans.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="admin\Bans.aspx.designer.cs">
+      <DependentUpon>Bans.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="admin\Log.aspx.cs">
+      <DependentUpon>Log.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="admin\Log.aspx.designer.cs">
+      <DependentUpon>Log.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="admin\Trainers.aspx.cs">
+      <DependentUpon>Trainers.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="admin\Trainers.aspx.designer.cs">
+      <DependentUpon>Trainers.aspx</DependentUpon>
     </Compile>
     <Compile Include="battlevideo\Default.aspx.cs">
       <DependentUpon>Default.aspx</DependentUpon>
@@ -5025,6 +5081,8 @@
     <Compile Include="RoomLeaders.aspx.designer.cs">
       <DependentUpon>RoomLeaders.aspx</DependentUpon>
     </Compile>
+    <Compile Include="src\AdminHelper.cs" />
+    <Compile Include="src\AdminPage.cs" />
     <Compile Include="src\AppStateHelper.cs" />
     <Compile Include="src\Common.cs" />
     <Compile Include="src\DependencyNode.cs" />

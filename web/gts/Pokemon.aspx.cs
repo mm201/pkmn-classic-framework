@@ -13,12 +13,12 @@ using PkmnFoundations.Wfc;
 
 namespace PkmnFoundations.Web.gts
 {
-    public partial class Pokemon : System.Web.UI.Page
+    public partial class Pokemon : AdminPage
     {
         protected void Page_Init(object sender, EventArgs e)
         {
 #if !DEBUG
-            throw new WebException(403);
+            if (!AdminHelper.IsModerator(Context)) throw new WebException(403);
 #endif
         }
 
@@ -26,7 +26,7 @@ namespace PkmnFoundations.Web.gts
         {
             Pokedex.Pokedex pokedex = AppStateHelper.Pokedex(Application);
             GtsRecordBase record = null;
-            PokemonPartyBase pkmn = null;
+            bool isOffered = false;
 
             if (Request.QueryString.Count == 0 || Request.QueryString.Count > 2) throw new WebException(400);
             if (Request.QueryString["offer"] != null ||
@@ -37,17 +37,17 @@ namespace PkmnFoundations.Web.gts
                     Request.QueryString.Count != 2)
                     throw new WebException(400);
 
-                int tradeId;
+                long tradeId;
                 bool isExchanged;
 
                 if (Request.QueryString["offer"] != null)
                 {
-                    tradeId = Convert.ToInt32(Request.QueryString["offer"]);
+                    tradeId = Convert.ToInt64(Request.QueryString["offer"]);
                     isExchanged = false;
                 }
                 else if (Request.QueryString["exchange"] != null)
                 {
-                    tradeId = Convert.ToInt32(Request.QueryString["exchange"]);
+                    tradeId = Convert.ToInt64(Request.QueryString["exchange"]);
                     isExchanged = true;
                 }
                 else
@@ -61,14 +61,16 @@ namespace PkmnFoundations.Web.gts
                 {
                     case "4":
                     {
-                        record = Database.Instance.GtsGetRecord4(pokedex, tradeId, isExchanged, true);
-                        if (record != null) pkmn = record.Pokemon;
+                        record = Database.Instance.GtsGetRecord4(pokedex, tradeId, isExchanged, false);
+                        isOffered = record != null && !isExchanged;
+                        if (record == null) record = Database.Instance.GtsGetRecord4(pokedex, tradeId, isExchanged, true);
 
                     } break;
                     case "5":
                     {
-                         record = Database.Instance.GtsGetRecord5(pokedex, tradeId, isExchanged, true);
-                        if (record != null) pkmn = record.Pokemon;
+                        record = Database.Instance.GtsGetRecord5(pokedex, tradeId, isExchanged, false);
+                        isOffered = record != null && !isExchanged;
+                        if (record == null) record = Database.Instance.GtsGetRecord5(pokedex, tradeId, isExchanged, true);
 
                     } break;
                     default:
@@ -82,17 +84,61 @@ namespace PkmnFoundations.Web.gts
             }
             else throw new WebException(400);
 
-            if (pkmn == null)
+            if (record == null)
                 throw new WebException(403);
 
-            Bind(record);
+            phUnreadable.Visible = false;
+            try
+            {
+                Bind(record);
+            }
+            catch
+            {
+                // Pokémon with invalid data still need to be moderated.
+                phSummary.Visible = false;
+                phUnreadable.Visible = true;
+            }
+
+            litMessage.Text = "";
+            phModeration.Visible = AdminHelper.IsModerator(Context);
+            phRemove.Visible = isOffered;
+            litModerationPid.Text = record.PID.ToString();
+            hlBan.NavigateUrl = "~/admin/Bans.aspx?pid=" + record.PID.ToString();
+        }
+
+        protected void btnRemove_Click(object sender, EventArgs e)
+        {
+            if (!AdminHelper.IsModerator(Context)) throw new WebException(403);
+
+            string reason = txtReason.Text.Trim();
+            if (reason.Length == 0)
+            {
+                litMessage.Text = "Please enter a reason."; return;
+            }
+
+            Pokedex.Pokedex pokedex = AppStateHelper.Pokedex(Application);
+            string generation = Request.QueryString["g"];
+            long tradeId = Convert.ToInt64(Request.QueryString["offer"]);
+            bool success = generation == "4" ?
+                Database.Instance.GtsRemovePokemon4(pokedex, tradeId) :
+                Database.Instance.GtsRemovePokemon5(pokedex, tradeId);
+
+            if (!success)
+            {
+                litMessage.Text = "This Pokémon is being traded or is no longer on the GTS."; return;
+            }
+
+            AdminHelper.Log(User.Identity.Name, "Removed Pokémon",
+                String.Format("Generation {0}, offer {1}, pid {2}: {3}", generation, tradeId, litModerationPid.Text, reason));
+            litMessage.Text = "Removed this Pokémon from the GTS.";
+            phRemove.Visible = false;
         }
 
         private void Bind(GtsRecordBase record)
         {
             PokemonPartyBase pkmn = record.Pokemon;
 
-            litNickname.Text = pkmn.Nickname;
+            litNickname.Text = Common.HtmlEncode(pkmn.Nickname);
             bool shiny = pkmn.IsShiny;
             imgPokemon.ImageUrl = WebFormat.PokemonImageLarge(pkmn);
             imgPokemon.AlternateText = pkmn.Species.Name.ToString();

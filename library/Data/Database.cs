@@ -5,6 +5,7 @@ using System.Text;
 using System.Data;
 using PkmnFoundations.Structures;
 using System.Configuration;
+using PkmnFoundations.Admin;
 using PkmnFoundations.Pokedex;
 using PkmnFoundations.Wfc;
 
@@ -111,6 +112,12 @@ namespace PkmnFoundations.Data
 
         public abstract bool GtsDeletePokemon4(int pid);
 
+        /// <summary>
+        /// Takes an offered Pokémon out of the GTS, keeping a copy in the history.
+        /// </summary>
+        /// <returns>False if the Pokémon is no longer offered or is being traded right now.</returns>
+        public abstract bool GtsRemovePokemon4(Pokedex.Pokedex pokedex, long tradeId);
+
         public abstract bool GtsLockPokemon4(ulong tradeId, int partner_pid);
         public abstract bool GtsCheckLockStatus4(ulong tradeId, int partner_pid);
 
@@ -152,6 +159,95 @@ namespace PkmnFoundations.Data
         public abstract void AddBan(int pid, BanStatus status);
         public abstract void AddBan(byte[] mac_address, BanStatus status);
         public abstract void AddBan(string ip_address, BanStatus status);
+
+        /// <summary>
+        /// Gets every pid ban which hasn't expired.
+        /// </summary>
+        public abstract KeyValuePair<int, BanStatus>[] GetPidBans();
+
+        /// <summary>
+        /// Gets every MAC address ban which hasn't expired.
+        /// </summary>
+        public abstract KeyValuePair<byte[], BanStatus>[] GetMacBans();
+        public abstract bool RemoveBan(int pid);
+        public abstract bool RemoveBan(byte[] mac_address);
+        #endregion
+
+        #region Names
+        /// <summary>
+        /// Gets the block list, which has text that can't be in a name, and the reasons.
+        /// </summary>
+        public abstract KeyValuePair<string, string>[] GetBlockedNames();
+        public abstract void AddBlockedName(string name, string reason);
+        public abstract void AddBlockedNames(IEnumerable<string> names, string reason);
+        public abstract bool RemoveBlockedName(string name);
+
+        /// <summary>
+        /// Gets the allow list, which has names that are fine even if they have
+        /// blocked text in them, and the reasons.
+        /// </summary>
+        public abstract KeyValuePair<string, string>[] GetAllowedNames();
+        public abstract void AddAllowedName(string name, string reason);
+        public abstract void AddAllowedNames(IEnumerable<string> names, string reason);
+        public abstract bool RemoveAllowedName(string name);
+        #endregion
+
+        #region Trainer search
+        /// <summary>
+        /// Finds what's known about a pid in both generations.
+        /// </summary>
+        public abstract TrainerSummary[] TrainerSearch(int pid);
+
+        /// <summary>
+        /// Finds trainers by their exact name.
+        /// </summary>
+        public abstract TrainerSummary[] TrainerSearch(string name);
+
+        /// <summary>
+        /// Gets every pid which has connected from a console.
+        /// </summary>
+        public abstract int[] TrainerGetPidsForMac(byte[] mac_address);
+
+        /// <summary>
+        /// Gets a trainer's past trades, most recent first. Their TradeIds are
+        /// those of the original deposits.
+        /// </summary>
+        public abstract GtsRecord4[] GtsGetHistory4(Pokedex.Pokedex pokedex, int pid, int count);
+        public abstract GtsRecord5[] GtsGetHistory5(Pokedex.Pokedex pokedex, int pid, int count);
+        #endregion
+
+        #region Admins
+        public abstract WebAdmin AdminGet(uint id);
+        public abstract WebAdmin AdminGet(string username);
+        public abstract WebAdmin[] AdminGetAll();
+
+        /// <summary>
+        /// Adds the very first administrator. Fails if there already is one.
+        /// </summary>
+        public abstract AdminRegisterResults AdminRegisterFirst(WebAdmin admin);
+
+        /// <summary>
+        /// Adds an admin using an invite. The invite is used up and determines
+        /// the admin's level.
+        /// </summary>
+        public abstract AdminRegisterResults AdminRegister(WebAdmin admin, byte[] codeHash);
+
+        /// <summary>
+        /// Changes an admin's level. Fails if it would leave no administrators.
+        /// </summary>
+        public abstract bool AdminSetLevel(uint id, AdminLevels level);
+
+        /// <summary>
+        /// Deletes an admin. Fails if it would leave no administrators.
+        /// </summary>
+        public abstract bool AdminDelete(uint id);
+
+        public abstract void AdminAddInvite(AdminInvite invite, byte[] codeHash);
+        public abstract AdminInvite[] AdminGetInvites();
+        public abstract bool AdminDeleteInvite(uint id);
+
+        public abstract void ModerationLogAdd(ModerationLogEntry entry);
+        public abstract ModerationLogEntry[] ModerationLogGet(int count);
         #endregion
 
         #region GTS 5
@@ -163,6 +259,12 @@ namespace PkmnFoundations.Data
         public abstract bool GtsDepositPokemon5(GtsRecord5 record);
 
         public abstract bool GtsDeletePokemon5(int pid);
+
+        /// <summary>
+        /// Takes an offered Pokémon out of the GTS, keeping a copy in the history.
+        /// </summary>
+        /// <returns>False if the Pokémon is no longer offered or is being traded right now.</returns>
+        public abstract bool GtsRemovePokemon5(Pokedex.Pokedex pokedex, long tradeId);
 
         public abstract bool GtsLockPokemon5(ulong tradeId, int partner_pid);
         public abstract bool GtsCheckLockStatus5(ulong tradeId, int partner_pid);

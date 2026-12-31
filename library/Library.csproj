@@ -56,6 +56,9 @@
     <Compile Include="Data\Database.cs" />
     <Compile Include="Data\DatabaseExtender.cs" />
     <Compile Include="Data\DataMysql.cs" />
+    <Compile Include="Admin\AdminInvite.cs" />
+    <Compile Include="Admin\ModerationLogEntry.cs" />
+    <Compile Include="Admin\WebAdmin.cs" />
     <Compile Include="Data\DataSqlite.cs" />
     <Compile Include="Data\MySqlDatabaseExtender.cs" />
     <Compile Include="Data\SqlDatabaseExtender.cs" />
@@ -130,12 +133,14 @@
     <Compile Include="Support\LazyKeyValuePair.cs" />
     <Compile Include="Support\LocalizedString.cs" />
     <Compile Include="Support\LogHelper.cs" />
+    <Compile Include="Support\NameFilter.cs" />
     <Compile Include="Support\StreamExtender.cs" />
     <Compile Include="Support\StringHelper.cs" />
     <Compile Include="Support\TrendyPhrase4.cs" />
     <Compile Include="Support\TrendyPhrase5.cs" />
     <Compile Include="Support\TrendyPhraseBase.cs" />
     <Compile Include="Support\ValidationSummary.cs" />
+    <Compile Include="Wfc\TrainerSummary.cs" />
     <Compile Include="Wfc\VipRecord.cs" />
   </ItemGroup>
   <ItemGroup>

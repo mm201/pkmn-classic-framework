@@ -433,6 +433,15 @@ CREATE TABLE IF NOT EXISTS `GtsProfiles5` (
 
 -- Data exporting was unselected.
 
+-- Dumping structure for table gts.pkmncf_gamestats_allowed_names
+CREATE TABLE IF NOT EXISTS `pkmncf_gamestats_allowed_names` (
+  `Name` varchar(16) COLLATE utf8mb4_bin NOT NULL,
+  `Reason` text DEFAULT NULL,
+  PRIMARY KEY (`Name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- Data exporting was unselected.
+
 -- Dumping structure for table gts.pkmncf_gamestats_bans_ip
 CREATE TABLE IF NOT EXISTS `pkmncf_gamestats_bans_ip` (
   `IpAddress` varchar(64) NOT NULL,
@@ -488,6 +497,15 @@ CREATE TABLE IF NOT EXISTS `pkmncf_gamestats_bans_savefile` (
   `Expires` datetime DEFAULT NULL,
   PRIMARY KEY (`Version`,`Language`,`OT`,`Name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+-- Data exporting was unselected.
+
+-- Dumping structure for table gts.pkmncf_gamestats_blocked_names
+CREATE TABLE IF NOT EXISTS `pkmncf_gamestats_blocked_names` (
+  `Name` varchar(16) COLLATE utf8mb4_bin NOT NULL,
+  `Reason` text DEFAULT NULL,
+  PRIMARY KEY (`Name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- Data exporting was unselected.
 
@@ -968,6 +986,47 @@ CREATE TABLE IF NOT EXISTS `pkmncf_terminal_trainer_rankings_teams` (
   `LastUpdated` datetime NOT NULL,
   PRIMARY KEY (`pid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+-- Data exporting was unselected.
+
+-- Dumping structure for table gts.pkmncf_web_admins
+CREATE TABLE IF NOT EXISTS `pkmncf_web_admins` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `Username` varchar(32) NOT NULL,
+  `PasswordHash` binary(20) NOT NULL,
+  `PasswordSalt` binary(16) NOT NULL,
+  `PasswordIterations` int(11) NOT NULL,
+  `Level` int(11) NOT NULL,
+  `TimeAdded` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `Username` (`Username`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Data exporting was unselected.
+
+-- Dumping structure for table gts.pkmncf_web_admin_invites
+CREATE TABLE IF NOT EXISTS `pkmncf_web_admin_invites` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `CodeHash` binary(32) NOT NULL,
+  `Level` int(11) NOT NULL,
+  `CreatedBy` varchar(32) NOT NULL,
+  `TimeAdded` datetime NOT NULL,
+  `Expires` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `CodeHash` (`CodeHash`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Data exporting was unselected.
+
+-- Dumping structure for table gts.pkmncf_web_moderation_log
+CREATE TABLE IF NOT EXISTS `pkmncf_web_moderation_log` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `Username` varchar(32) NOT NULL,
+  `Action` varchar(64) NOT NULL,
+  `Details` text DEFAULT NULL,
+  `TimeAdded` datetime NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Data exporting was unselected.
 

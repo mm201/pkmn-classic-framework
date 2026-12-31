@@ -99,6 +99,16 @@
                     </asp:HyperLink>
                 </li>
                 </asp:PlaceHolder>
+
+                <asp:PlaceHolder ID="phAdmin" Visible="false" runat="server">
+                <li class="admin">
+                    <asp:HyperLink ID="hlAdmin" NavigateUrl="~/admin/Bans.aspx" runat="server">
+                        <span class="inner">
+                        Moderation
+                        </span>
+                    </asp:HyperLink>
+                </li>
+                </asp:PlaceHolder>
             </ul>
 
         </div>
@@ -132,6 +142,58 @@
                         </asp:HyperLink>
                     </li>
                 </ul>
+
+            <% break;
+                   case "admin": %>
+
+                <asp:PlaceHolder ID="phAdminNav" Visible="false" runat="server">
+                <ul class="gtsNav">
+                    <li>
+                        <asp:HyperLink ID="hlAdmin_Trainers" NavigateUrl="~/admin/Trainers.aspx" runat="server">
+                            <span class="inner">
+                                Trainers
+                            </span>
+                        </asp:HyperLink>
+                    </li>
+                    <li>
+                        <asp:HyperLink ID="hlAdmin_Bans" NavigateUrl="~/admin/Bans.aspx" runat="server">
+                            <span class="inner">
+                                Bans
+                            </span>
+                        </asp:HyperLink>
+                    </li>
+                    <li>
+                        <asp:HyperLink ID="hlAdmin_Names" NavigateUrl="~/admin/Names.aspx" runat="server">
+                            <span class="inner">
+                                Names
+                            </span>
+                        </asp:HyperLink>
+                    </li>
+                    <li>
+                        <asp:HyperLink ID="hlAdmin_Log" NavigateUrl="~/admin/Log.aspx" runat="server">
+                            <span class="inner">
+                                Log
+                            </span>
+                        </asp:HyperLink>
+                    </li>
+                    <asp:PlaceHolder ID="phAdminNavAdmins" Visible="false" runat="server">
+                    <li>
+                        <asp:HyperLink ID="hlAdmin_Admins" NavigateUrl="~/admin/Admins.aspx" runat="server">
+                            <span class="inner">
+                                Admins
+                            </span>
+                        </asp:HyperLink>
+                    </li>
+                    </asp:PlaceHolder>
+                    <li>
+                        <asp:HyperLink ID="hlAdmin_Account" NavigateUrl="~/account/Login.aspx" runat="server">
+                            <span class="inner">
+                                Account
+                            </span>
+                        </asp:HyperLink>
+                    </li>
+                </ul>
+                </asp:PlaceHolder>
 
             <% break;
                } %>

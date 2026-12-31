@@ -326,7 +326,8 @@ li
 .bv #gtsHeader .gtsNav li.bv a,
 .dw #gtsHeader .gtsNav li.dw a,
 .dex #gtsHeader .gtsNav li.dex a,
-.stat #gtsHeader .gtsNav li.stat a {z-index: 2; top: 0; background-color: #fcfcfc;}
+.stat #gtsHeader .gtsNav li.stat a,
+.admin #gtsHeader .gtsNav li.admin a {z-index: 2; top: 0; background-color: #fcfcfc;}
 
 #gtsHeader .gtsNav li.home a, .home #gtsSubMenu.bv, .home .gtsNav li a {color: #ff8063;}
 #gtsHeader .gtsNav li.gts a, .gts #gtsSubMenu, .gts .gtsNav li a {color: #43c4ff;}

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Data;
 using MySql.Data.MySqlClient;
+using PkmnFoundations.Admin;
 using PkmnFoundations.Structures;
 using PkmnFoundations.Support;
 using System.Security.Cryptography;
@@ -297,6 +298,31 @@ namespace PkmnFoundations.Data
         public override bool GtsDeletePokemon4(int pid)
         {
             return WithTransactionSuccessful(tran => GtsDeletePokemon4(tran, pid));
+        }
+
+        public bool GtsRemovePokemon4(MySqlTransaction tran, Pokedex.Pokedex pokedex, long tradeId)
+        {
+            DateTime now = DateTime.UtcNow;
+
+            // lock the row so it can't be traded or withdrawn while it's being copied.
+            object o = tran.ExecuteScalar("SELECT id FROM GtsPokemon4 " +
+                "WHERE id = @id AND IsExchanged = 0 AND (LockedUntil < @now OR LockedUntil IS NULL) FOR UPDATE",
+                new MySqlParameter("@id", tradeId),
+                new MySqlParameter("@now", now));
+            if (o == null || o == DBNull.Value) return false;
+
+            GtsRecord4 record = GtsGetRecord4(tran, pokedex, tradeId, false, false);
+            if (record == null) return false;
+
+            GtsLogTrade4(tran, record, now, null, (ulong)tradeId);
+            tran.ExecuteNonQuery("DELETE FROM GtsPokemon4 WHERE id = @id",
+                new MySqlParameter("@id", tradeId));
+            return true;
+        }
+
+        public override bool GtsRemovePokemon4(Pokedex.Pokedex pokedex, long tradeId)
+        {
+            return WithTransactionSuccessful(tran => GtsRemovePokemon4(tran, pokedex, tradeId));
         }
 
         private void GtsSetWithdrawTime4(MySqlTransaction tran, ulong trade_id)
@@ -1354,6 +1380,551 @@ namespace PkmnFoundations.Data
                     new MySqlParameter("@expires", status.Expires));
             }
         }
+
+        public override KeyValuePair<int, BanStatus>[] GetPidBans()
+        {
+            return WithTransaction(tran => GetPidBans(tran));
+        }
+
+        public KeyValuePair<int, BanStatus>[] GetPidBans(MySqlTransaction tran)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT pid, Level, Reason, Expires FROM pkmncf_gamestats_bans_pid WHERE Level > 0 AND (Expires > UTC_TIMESTAMP() OR Expires IS NULL) ORDER BY pid");
+            return result.Rows.Cast<DataRow>().Select(row => new KeyValuePair<int, BanStatus>(
+                DatabaseExtender.Cast<int>(row["pid"]),
+                new BanStatus(
+                    (BanLevels)DatabaseExtender.Cast<int>(row["Level"]),
+                    DatabaseExtender.Cast<string>(row["Reason"]),
+                    DatabaseExtender.Cast<DateTime?>(row["Expires"])
+                    ))).ToArray();
+        }
+
+        public override bool RemoveBan(int pid)
+        {
+            return WithTransaction(tran => RemoveBan(tran, pid));
+        }
+
+        public bool RemoveBan(MySqlTransaction tran, int pid)
+        {
+            return tran.ExecuteNonQuery("DELETE FROM pkmncf_gamestats_bans_pid WHERE pid = @pid",
+                new MySqlParameter("@pid", pid)) != 0;
+        }
+
+        public override KeyValuePair<byte[], BanStatus>[] GetMacBans()
+        {
+            return WithTransaction(tran => GetMacBans(tran));
+        }
+
+        public KeyValuePair<byte[], BanStatus>[] GetMacBans(MySqlTransaction tran)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT MacAddress, Level, Reason, Expires FROM pkmncf_gamestats_bans_mac WHERE Level > 0 AND (Expires > UTC_TIMESTAMP() OR Expires IS NULL) ORDER BY MacAddress");
+            return result.Rows.Cast<DataRow>().Select(row => new KeyValuePair<byte[], BanStatus>(
+                DatabaseExtender.Cast<byte[]>(row["MacAddress"]),
+                new BanStatus(
+                    (BanLevels)DatabaseExtender.Cast<int>(row["Level"]),
+                    DatabaseExtender.Cast<string>(row["Reason"]),
+                    DatabaseExtender.Cast<DateTime?>(row["Expires"])
+                    ))).ToArray();
+        }
+
+        public override bool RemoveBan(byte[] mac_address)
+        {
+            return WithTransaction(tran => RemoveBan(tran, mac_address));
+        }
+
+        public bool RemoveBan(MySqlTransaction tran, byte[] mac_address)
+        {
+            return tran.ExecuteNonQuery("DELETE FROM pkmncf_gamestats_bans_mac WHERE MacAddress = @mac_address",
+                new MySqlParameter("@mac_address", mac_address)) != 0;
+        }
+        #endregion
+
+        #region Names
+        public override KeyValuePair<string, string>[] GetBlockedNames()
+        {
+            return WithTransaction(tran => GetBlockedNames(tran));
+        }
+
+        public KeyValuePair<string, string>[] GetBlockedNames(MySqlTransaction tran)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT Name, Reason FROM pkmncf_gamestats_blocked_names ORDER BY Name");
+            return result.Rows.Cast<DataRow>().Select(row => new KeyValuePair<string, string>(
+                DatabaseExtender.Cast<string>(row["Name"]),
+                DatabaseExtender.Cast<string>(row["Reason"])
+                )).ToArray();
+        }
+
+        public override void AddBlockedName(string name, string reason)
+        {
+            WithTransaction(tran => AddBlockedName(tran, name, reason));
+        }
+
+        public void AddBlockedName(MySqlTransaction tran, string name, string reason)
+        {
+            tran.ExecuteNonQuery("INSERT INTO pkmncf_gamestats_blocked_names (Name, Reason) VALUES (@name, @reason) " +
+                "ON DUPLICATE KEY UPDATE Reason = @reason",
+                new MySqlParameter("@name", name),
+                new MySqlParameter("@reason", reason));
+        }
+
+        public override void AddBlockedNames(IEnumerable<string> names, string reason)
+        {
+            WithTransaction(tran => AddBlockedNames(tran, names, reason));
+        }
+
+        public void AddBlockedNames(MySqlTransaction tran, IEnumerable<string> names, string reason)
+        {
+            foreach (string name in names)
+                AddBlockedName(tran, name, reason);
+        }
+
+        public override bool RemoveBlockedName(string name)
+        {
+            return WithTransaction(tran => RemoveBlockedName(tran, name));
+        }
+
+        public bool RemoveBlockedName(MySqlTransaction tran, string name)
+        {
+            return tran.ExecuteNonQuery("DELETE FROM pkmncf_gamestats_blocked_names WHERE Name = @name",
+                new MySqlParameter("@name", name)) != 0;
+        }
+
+        public override KeyValuePair<string, string>[] GetAllowedNames()
+        {
+            return WithTransaction(tran => GetAllowedNames(tran));
+        }
+
+        public KeyValuePair<string, string>[] GetAllowedNames(MySqlTransaction tran)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT Name, Reason FROM pkmncf_gamestats_allowed_names ORDER BY Name");
+            return result.Rows.Cast<DataRow>().Select(row => new KeyValuePair<string, string>(
+                DatabaseExtender.Cast<string>(row["Name"]),
+                DatabaseExtender.Cast<string>(row["Reason"])
+                )).ToArray();
+        }
+
+        public override void AddAllowedName(string name, string reason)
+        {
+            WithTransaction(tran => AddAllowedName(tran, name, reason));
+        }
+
+        public void AddAllowedName(MySqlTransaction tran, string name, string reason)
+        {
+            tran.ExecuteNonQuery("INSERT INTO pkmncf_gamestats_allowed_names (Name, Reason) VALUES (@name, @reason) " +
+                "ON DUPLICATE KEY UPDATE Reason = @reason",
+                new MySqlParameter("@name", name),
+                new MySqlParameter("@reason", reason));
+        }
+
+        public override void AddAllowedNames(IEnumerable<string> names, string reason)
+        {
+            WithTransaction(tran => AddAllowedNames(tran, names, reason));
+        }
+
+        public void AddAllowedNames(MySqlTransaction tran, IEnumerable<string> names, string reason)
+        {
+            foreach (string name in names)
+                AddAllowedName(tran, name, reason);
+        }
+
+        public override bool RemoveAllowedName(string name)
+        {
+            return WithTransaction(tran => RemoveAllowedName(tran, name));
+        }
+
+        public bool RemoveAllowedName(MySqlTransaction tran, string name)
+        {
+            return tran.ExecuteNonQuery("DELETE FROM pkmncf_gamestats_allowed_names WHERE Name = @name",
+                new MySqlParameter("@name", name)) != 0;
+        }
+        #endregion
+
+        #region Trainer search
+        private const int TRAINER_SEARCH_LIMIT = 100;
+
+        private static EncodedStringBase TrainerNameFromData(Generations generation, byte[] data)
+        {
+            if (data == null) return null;
+            if (generation == Generations.Generation4) return new EncodedString4(data);
+            return new EncodedString5(data);
+        }
+
+        private TrainerSummary TrainerGet(MySqlTransaction tran, Generations generation, int pid)
+        {
+            string gen = ((int)generation).ToString();
+            TrainerSummary result = new TrainerSummary() { PID = pid, Generation = generation };
+
+            DataTable profile = tran.ExecuteDataTable("SELECT Name, MacAddress, TimeUpdated FROM GtsProfiles" + gen + " WHERE pid = @pid",
+                new MySqlParameter("@pid", pid));
+            byte[] name = null;
+            if (profile.Rows.Count > 0)
+            {
+                DataRow row = profile.Rows[0];
+                name = DatabaseExtender.Cast<byte[]>(row["Name"]);
+                result.MacAddress = DatabaseExtender.Cast<byte[]>(row["MacAddress"]);
+                result.LastSeen = DatabaseExtender.Cast<DateTime?>(row["TimeUpdated"]);
+            }
+
+            if (name == null)
+            {
+                // Exchanged records have the partner's name on them, so only look at offers.
+                DataTable offers = tran.ExecuteDataTable("SELECT TrainerName, TimeDeposited FROM GtsPokemon" + gen + " WHERE pid = @pid AND IsExchanged = 0 " +
+                    "UNION ALL SELECT TrainerName, TimeDeposited FROM GtsHistory" + gen + " WHERE pid = @pid AND IsExchanged = 0 " +
+                    "ORDER BY TimeDeposited DESC LIMIT 1",
+                    new MySqlParameter("@pid", pid));
+                if (offers.Rows.Count > 0)
+                {
+                    name = DatabaseExtender.Cast<byte[]>(offers.Rows[0]["TrainerName"]);
+                    if (result.LastSeen == null)
+                        result.LastSeen = DatabaseExtender.Cast<DateTime?>(offers.Rows[0]["TimeDeposited"]);
+                }
+                else if (profile.Rows.Count == 0) return null;
+            }
+
+            EncodedStringBase encoded = TrainerNameFromData(generation, name);
+            if (encoded != null) result.Name = encoded.Text;
+            return result;
+        }
+
+        public override TrainerSummary[] TrainerSearch(int pid)
+        {
+            return WithTransaction(tran => TrainerSearch(tran, pid));
+        }
+
+        public TrainerSummary[] TrainerSearch(MySqlTransaction tran, int pid)
+        {
+            return new[] { Generations.Generation4, Generations.Generation5 }
+                .Select(generation => TrainerGet(tran, generation, pid))
+                .Where(trainer => trainer != null).ToArray();
+        }
+
+        public override TrainerSummary[] TrainerSearch(string name)
+        {
+            return WithTransaction(tran => TrainerSearch(tran, name));
+        }
+
+        public TrainerSummary[] TrainerSearch(MySqlTransaction tran, string name)
+        {
+            List<TrainerSummary> result = new List<TrainerSummary>();
+            if (name.Length < 1 || name.Length > 7) return result.ToArray();
+
+            foreach (Generations generation in new[] { Generations.Generation4, Generations.Generation5 })
+            {
+                EncodedStringBase encoded = generation == Generations.Generation4 ?
+                    (EncodedStringBase)new EncodedString4(name, 16) : new EncodedString5(name, 16);
+                byte[] data = encoded.RawData;
+                // Skip names which this generation has no characters for.
+                if (TrainerNameFromData(generation, data).Text != name) continue;
+
+                // There can be trash bytes after the terminator, so only compare up to there.
+                int length = (name.Length + 1) * 2;
+                string gen = ((int)generation).ToString();
+                DataTable pids = tran.ExecuteDataTable("SELECT pid FROM GtsProfiles" + gen + " WHERE LEFT(Name, @length) = @name " +
+                    "UNION SELECT pid FROM GtsPokemon" + gen + " WHERE IsExchanged = 0 AND LEFT(TrainerName, @length) = @name " +
+                    "UNION SELECT pid FROM GtsHistory" + gen + " WHERE IsExchanged = 0 AND LEFT(TrainerName, @length) = @name " +
+                    "ORDER BY pid LIMIT @count",
+                    new MySqlParameter("@length", length),
+                    new MySqlParameter("@name", data.Take(length).ToArray()),
+                    new MySqlParameter("@count", TRAINER_SEARCH_LIMIT));
+
+                result.AddRange(pids.Rows.Cast<DataRow>()
+                    .Select(row => TrainerGet(tran, generation, DatabaseExtender.Cast<int>(row["pid"])))
+                    .Where(trainer => trainer != null));
+            }
+
+            return result.ToArray();
+        }
+
+        public override int[] TrainerGetPidsForMac(byte[] mac_address)
+        {
+            return WithTransaction(tran => TrainerGetPidsForMac(tran, mac_address));
+        }
+
+        public int[] TrainerGetPidsForMac(MySqlTransaction tran, byte[] mac_address)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT pid FROM GtsProfiles4 WHERE MacAddress = @mac_address " +
+                "UNION SELECT pid FROM GtsProfiles5 WHERE MacAddress = @mac_address",
+                new MySqlParameter("@mac_address", mac_address));
+            return result.Rows.Cast<DataRow>().Select(row => DatabaseExtender.Cast<int>(row["pid"])).ToArray();
+        }
+
+        public GtsRecord4[] GtsGetHistory4(MySqlTransaction tran, Pokedex.Pokedex pokedex, int pid, int count)
+        {
+            List<GtsRecord4> records = new List<GtsRecord4>();
+            using (MySqlDataReader reader = (MySqlDataReader)tran.ExecuteReader("SELECT trade_id AS id, Data, Species, Gender, Level, " +
+                "RequestedSpecies, RequestedGender, RequestedMinLevel, RequestedMaxLevel, " +
+                "Unknown1, TrainerGender, Unknown2, TimeDeposited, TimeExchanged, pid, " +
+                "TrainerName, TrainerOT, TrainerCountry, TrainerRegion, TrainerClass, " +
+                "IsExchanged, TrainerVersion, TrainerLanguage FROM GtsHistory4 " +
+                "WHERE pid = @pid AND trade_id IS NOT NULL ORDER BY GtsHistory4.id DESC LIMIT @count",
+                new MySqlParameter("@pid", pid),
+                new MySqlParameter("@count", count)))
+            {
+                while (reader.Read())
+                    records.Add(Record4FromReader(pokedex, reader));
+                reader.Close();
+            }
+            return records.ToArray();
+        }
+
+        public override GtsRecord4[] GtsGetHistory4(Pokedex.Pokedex pokedex, int pid, int count)
+        {
+            return WithTransaction(tran => GtsGetHistory4(tran, pokedex, pid, count));
+        }
+
+        public GtsRecord5[] GtsGetHistory5(MySqlTransaction tran, Pokedex.Pokedex pokedex, int pid, int count)
+        {
+            List<GtsRecord5> records = new List<GtsRecord5>();
+            using (MySqlDataReader reader = (MySqlDataReader)tran.ExecuteReader("SELECT trade_id AS id, Data, Unknown0, Species, Gender, Level, " +
+                "RequestedSpecies, RequestedGender, RequestedMinLevel, RequestedMaxLevel, " +
+                "Unknown1, TrainerGender, Unknown2, TimeDeposited, TimeExchanged, pid, " +
+                "TrainerName, TrainerOT, TrainerCountry, TrainerRegion, TrainerClass, " +
+                "IsExchanged, TrainerVersion, TrainerLanguage, TrainerBadges, TrainerUnityTower FROM GtsHistory5 " +
+                "WHERE pid = @pid AND trade_id IS NOT NULL ORDER BY GtsHistory5.id DESC LIMIT @count",
+                new MySqlParameter("@pid", pid),
+                new MySqlParameter("@count", count)))
+            {
+                while (reader.Read())
+                    records.Add(Record5FromReader(pokedex, reader));
+                reader.Close();
+            }
+            return records.ToArray();
+        }
+
+        public override GtsRecord5[] GtsGetHistory5(Pokedex.Pokedex pokedex, int pid, int count)
+        {
+            return WithTransaction(tran => GtsGetHistory5(tran, pokedex, pid, count));
+        }
+        #endregion
+
+        #region Admins
+        private const string ADMIN_COLUMNS = "id, Username, PasswordHash, PasswordSalt, PasswordIterations, Level, TimeAdded";
+
+        private static WebAdmin AdminFromRow(DataRow row)
+        {
+            WebAdmin result = new WebAdmin(
+                DatabaseExtender.Cast<string>(row["Username"]),
+                DatabaseExtender.Cast<byte[]>(row["PasswordHash"]),
+                DatabaseExtender.Cast<byte[]>(row["PasswordSalt"]),
+                DatabaseExtender.Cast<int>(row["PasswordIterations"]),
+                (AdminLevels)DatabaseExtender.Cast<int>(row["Level"])
+                );
+            result.ID = Convert.ToUInt32(row["id"]);
+            result.TimeAdded = DatabaseExtender.Cast<DateTime>(row["TimeAdded"]);
+            return result;
+        }
+
+        public override WebAdmin AdminGet(uint id)
+        {
+            return WithTransaction(tran => AdminGet(tran, id));
+        }
+
+        public WebAdmin AdminGet(MySqlTransaction tran, uint id)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT " + ADMIN_COLUMNS + " FROM pkmncf_web_admins WHERE id = @id",
+                new MySqlParameter("@id", id));
+            if (result.Rows.Count == 0) return null;
+            return AdminFromRow(result.Rows[0]);
+        }
+
+        public override WebAdmin AdminGet(string username)
+        {
+            return WithTransaction(tran => AdminGet(tran, username));
+        }
+
+        public WebAdmin AdminGet(MySqlTransaction tran, string username)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT " + ADMIN_COLUMNS + " FROM pkmncf_web_admins WHERE Username = @username",
+                new MySqlParameter("@username", username));
+            if (result.Rows.Count == 0) return null;
+            return AdminFromRow(result.Rows[0]);
+        }
+
+        public override WebAdmin[] AdminGetAll()
+        {
+            return WithTransaction(tran => AdminGetAll(tran));
+        }
+
+        public WebAdmin[] AdminGetAll(MySqlTransaction tran)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT " + ADMIN_COLUMNS + " FROM pkmncf_web_admins ORDER BY Level DESC, Username");
+            return result.Rows.Cast<DataRow>().Select(row => AdminFromRow(row)).ToArray();
+        }
+
+        private bool AdminAdd(MySqlTransaction tran, WebAdmin admin)
+        {
+            if (AdminGet(tran, admin.Username) != null) return false;
+
+            tran.ExecuteNonQuery("INSERT INTO pkmncf_web_admins " +
+                "(Username, PasswordHash, PasswordSalt, PasswordIterations, Level, TimeAdded) " +
+                "VALUES (@username, @password_hash, @password_salt, @password_iterations, @level, UTC_TIMESTAMP())",
+                new MySqlParameter("@username", admin.Username),
+                new MySqlParameter("@password_hash", admin.PasswordHash),
+                new MySqlParameter("@password_salt", admin.PasswordSalt),
+                new MySqlParameter("@password_iterations", admin.PasswordIterations),
+                new MySqlParameter("@level", (int)admin.Level));
+            return true;
+        }
+
+        /// <summary>
+        /// Counts administrators, locking them until the transaction ends.
+        /// </summary>
+        /// <param name="exceptId">Admin to leave out of the count</param>
+        private int AdminCountAdministrators(MySqlTransaction tran, uint exceptId)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT id FROM pkmncf_web_admins WHERE Level = @level FOR UPDATE",
+                new MySqlParameter("@level", (int)AdminLevels.Administrator));
+            return result.Rows.Cast<DataRow>().Count(row => Convert.ToUInt32(row["id"]) != exceptId);
+        }
+
+        public override AdminRegisterResults AdminRegisterFirst(WebAdmin admin)
+        {
+            return WithTransaction((MySqlTransaction tran, out bool success) =>
+            {
+                AdminRegisterResults result = AdminRegisterFirst(tran, admin);
+                success = result == AdminRegisterResults.Success;
+                return result;
+            });
+        }
+
+        public AdminRegisterResults AdminRegisterFirst(MySqlTransaction tran, WebAdmin admin)
+        {
+            if (AdminCountAdministrators(tran, 0) > 0) return AdminRegisterResults.InvalidInvite;
+
+            admin.Level = AdminLevels.Administrator;
+            return AdminAdd(tran, admin) ? AdminRegisterResults.Success : AdminRegisterResults.UsernameTaken;
+        }
+
+        public override AdminRegisterResults AdminRegister(WebAdmin admin, byte[] codeHash)
+        {
+            return WithTransaction((MySqlTransaction tran, out bool success) =>
+            {
+                AdminRegisterResults result = AdminRegister(tran, admin, codeHash);
+                success = result == AdminRegisterResults.Success;
+                return result;
+            });
+        }
+
+        public AdminRegisterResults AdminRegister(MySqlTransaction tran, WebAdmin admin, byte[] codeHash)
+        {
+            DataTable invites = tran.ExecuteDataTable("SELECT id, Level FROM pkmncf_web_admin_invites " +
+                "WHERE CodeHash = @code_hash AND Expires > UTC_TIMESTAMP() FOR UPDATE",
+                new MySqlParameter("@code_hash", codeHash));
+            if (invites.Rows.Count == 0) return AdminRegisterResults.InvalidInvite;
+            DataRow row = invites.Rows[0];
+
+            admin.Level = (AdminLevels)DatabaseExtender.Cast<int>(row["Level"]);
+            if (!AdminAdd(tran, admin)) return AdminRegisterResults.UsernameTaken;
+
+            AdminDeleteInvite(tran, Convert.ToUInt32(row["id"]));
+            return AdminRegisterResults.Success;
+        }
+
+        public override bool AdminSetLevel(uint id, AdminLevels level)
+        {
+            return WithTransactionSuccessful(tran => AdminSetLevel(tran, id, level));
+        }
+
+        public bool AdminSetLevel(MySqlTransaction tran, uint id, AdminLevels level)
+        {
+            if (level != AdminLevels.Administrator && AdminCountAdministrators(tran, id) == 0) return false;
+
+            return tran.ExecuteNonQuery("UPDATE pkmncf_web_admins SET Level = @level WHERE id = @id",
+                new MySqlParameter("@level", (int)level),
+                new MySqlParameter("@id", id)) != 0;
+        }
+
+        public override bool AdminDelete(uint id)
+        {
+            return WithTransactionSuccessful(tran => AdminDelete(tran, id));
+        }
+
+        public bool AdminDelete(MySqlTransaction tran, uint id)
+        {
+            if (AdminCountAdministrators(tran, id) == 0) return false;
+
+            return tran.ExecuteNonQuery("DELETE FROM pkmncf_web_admins WHERE id = @id",
+                new MySqlParameter("@id", id)) != 0;
+        }
+
+        public override void AdminAddInvite(AdminInvite invite, byte[] codeHash)
+        {
+            WithTransaction(tran => AdminAddInvite(tran, invite, codeHash));
+        }
+
+        public void AdminAddInvite(MySqlTransaction tran, AdminInvite invite, byte[] codeHash)
+        {
+            tran.ExecuteNonQuery("DELETE FROM pkmncf_web_admin_invites WHERE Expires <= UTC_TIMESTAMP()");
+            tran.ExecuteNonQuery("INSERT INTO pkmncf_web_admin_invites " +
+                "(CodeHash, Level, CreatedBy, TimeAdded, Expires) " +
+                "VALUES (@code_hash, @level, @created_by, UTC_TIMESTAMP(), @expires)",
+                new MySqlParameter("@code_hash", codeHash),
+                new MySqlParameter("@level", (int)invite.Level),
+                new MySqlParameter("@created_by", invite.CreatedBy),
+                new MySqlParameter("@expires", invite.Expires));
+        }
+
+        public override AdminInvite[] AdminGetInvites()
+        {
+            return WithTransaction(tran => AdminGetInvites(tran));
+        }
+
+        public AdminInvite[] AdminGetInvites(MySqlTransaction tran)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT id, Level, CreatedBy, TimeAdded, Expires " +
+                "FROM pkmncf_web_admin_invites WHERE Expires > UTC_TIMESTAMP() ORDER BY Expires");
+            return result.Rows.Cast<DataRow>().Select(row => new AdminInvite()
+            {
+                ID = Convert.ToUInt32(row["id"]),
+                Level = (AdminLevels)DatabaseExtender.Cast<int>(row["Level"]),
+                CreatedBy = DatabaseExtender.Cast<string>(row["CreatedBy"]),
+                TimeAdded = DatabaseExtender.Cast<DateTime>(row["TimeAdded"]),
+                Expires = DatabaseExtender.Cast<DateTime>(row["Expires"])
+            }).ToArray();
+        }
+
+        public override bool AdminDeleteInvite(uint id)
+        {
+            return WithTransaction(tran => AdminDeleteInvite(tran, id));
+        }
+
+        public bool AdminDeleteInvite(MySqlTransaction tran, uint id)
+        {
+            return tran.ExecuteNonQuery("DELETE FROM pkmncf_web_admin_invites WHERE id = @id",
+                new MySqlParameter("@id", id)) != 0;
+        }
+
+        public override void ModerationLogAdd(ModerationLogEntry entry)
+        {
+            WithTransaction(tran => ModerationLogAdd(tran, entry));
+        }
+
+        public void ModerationLogAdd(MySqlTransaction tran, ModerationLogEntry entry)
+        {
+            tran.ExecuteNonQuery("INSERT INTO pkmncf_web_moderation_log " +
+                "(Username, Action, Details, TimeAdded) VALUES (@username, @action, @details, @time_added)",
+                new MySqlParameter("@username", entry.Username),
+                new MySqlParameter("@action", entry.Action),
+                new MySqlParameter("@details", entry.Details),
+                new MySqlParameter("@time_added", entry.TimeAdded));
+        }
+
+        public override ModerationLogEntry[] ModerationLogGet(int count)
+        {
+            return WithTransaction(tran => ModerationLogGet(tran, count));
+        }
+
+        public ModerationLogEntry[] ModerationLogGet(MySqlTransaction tran, int count)
+        {
+            DataTable result = tran.ExecuteDataTable("SELECT Username, Action, Details, TimeAdded " +
+                "FROM pkmncf_web_moderation_log ORDER BY id DESC LIMIT @count",
+                new MySqlParameter("@count", count));
+            return result.Rows.Cast<DataRow>().Select(row => new ModerationLogEntry(
+                DatabaseExtender.Cast<string>(row["Username"]),
+                DatabaseExtender.Cast<string>(row["Action"]),
+                DatabaseExtender.Cast<string>(row["Details"]),
+                DatabaseExtender.Cast<DateTime>(row["TimeAdded"])
+                )).ToArray();
+        }
         #endregion
 
         #region GTS 5
@@ -1515,6 +2086,31 @@ namespace PkmnFoundations.Data
         public override bool GtsDeletePokemon5(int pid)
         {
             return WithTransactionSuccessful(tran => GtsDeletePokemon5(tran, pid));
+        }
+
+        public bool GtsRemovePokemon5(MySqlTransaction tran, Pokedex.Pokedex pokedex, long tradeId)
+        {
+            DateTime now = DateTime.UtcNow;
+
+            // lock the row so it can't be traded or withdrawn while it's being copied.
+            object o = tran.ExecuteScalar("SELECT id FROM GtsPokemon5 " +
+                "WHERE id = @id AND IsExchanged = 0 AND (LockedUntil < @now OR LockedUntil IS NULL) FOR UPDATE",
+                new MySqlParameter("@id", tradeId),
+                new MySqlParameter("@now", now));
+            if (o == null || o == DBNull.Value) return false;
+
+            GtsRecord5 record = GtsGetRecord5(tran, pokedex, tradeId, false, false);
+            if (record == null) return false;
+
+            GtsLogTrade5(tran, record, now, null, (ulong)tradeId);
+            tran.ExecuteNonQuery("DELETE FROM GtsPokemon5 WHERE id = @id",
+                new MySqlParameter("@id", tradeId));
+            return true;
+        }
+
+        public override bool GtsRemovePokemon5(Pokedex.Pokedex pokedex, long tradeId)
+        {
+            return WithTransactionSuccessful(tran => GtsRemovePokemon5(tran, pokedex, tradeId));
         }
 
         private void GtsSetWithdrawTime5(MySqlTransaction tran, ulong trade_id)
@@ -2325,7 +2921,7 @@ namespace PkmnFoundations.Data
 
         public TrainerProfile5 GamestatsGetProfile5(MySqlTransaction tran, int pid)
         {
-            DataTable result = tran.ExecuteDataTable("SELECT Data, IpAddress FROM GtsProfiles4 WHERE pid = @pid", new MySqlParameter("@pid", pid));
+            DataTable result = tran.ExecuteDataTable("SELECT Data, IpAddress FROM GtsProfiles5 WHERE pid = @pid", new MySqlParameter("@pid", pid));
             if (result.Rows.Count == 0) return null;
             DataRow row = result.Rows[0];
             byte[] data = DatabaseExtender.Cast<byte[]>(row["Data"]);

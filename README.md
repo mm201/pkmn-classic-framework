@@ -32,6 +32,21 @@ haven't been tested that thoroughly.
 * Game Sync
 * Rating Battles / Competitions
 
+## Moderation
+
+Moderators can remove Pokémon from the GTS, ban trainers and choose which names
+are blocked. Administrators can also add other admins.
+
+1. If your database already exists, add the `pkmncf_web_admins`,
+`pkmncf_web_admin_invites`, `pkmncf_web_moderation_log`,
+`pkmncf_gamestats_blocked_names` and `pkmncf_gamestats_allowed_names` tables from
+[database.sql](library/database.sql).
+2. Set `AdminSetupKey` in the website's Web.config to a long, random value.
+3. Go to `/account/Register.aspx` and use that value as the invite code to
+create the first administrator, then empty `AdminSetupKey` again.
+4. To add more admins, go to Moderation, Admins, create an invite and send them
+the link.
+
 ## What's planned
 
 * A much more awesome website
